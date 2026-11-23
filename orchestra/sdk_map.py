@@ -34,6 +34,7 @@ from claude_agent_sdk import ThinkingBlock, ToolResultBlock, ToolUseBlock
 
 from . import events as ev
 from . import narrate
+from .capabilities import parse_model
 
 AGENT_TOOLS = {"Agent", "Task"}
 SUMMARY_CHARS = 200
@@ -164,6 +165,32 @@ class SdkMapper:
         if self.resumed:
             return [caps, ev.SessionResumed(self.session_id)]
         return [caps, ev.SessionStarted(self.session_id, data.get("model", ""), data.get("cwd", ""))]
+
+    @staticmethod
+    def models_event(info: dict | None) -> ev.Models | None:
+        """Claude Code's initialize `models` as a Models event; None when it lists nothing usable."""
+        rows = []
+        for m in (info or {}).get("models") or []:
+            value = str(m.get("value") or "")
+            if not value or value == "default":
+                continue
+            fam, ver = parse_model(m.get("resolvedModel") or value)
+            rows.append({"value": value, "label": str(m.get("displayName") or value), "family": fam, "version": ver,
+                         "alias": not value.startswith("claude-"), "latest": False})
+        newest: dict[str, tuple[tuple[float, ...], dict]] = {}
+        for r in rows:
+            if r["family"] is None:
+                continue
+            key = tuple(float(x) for x in r["version"].split("."))
+            best = newest.get(r["family"])
+            # newest version wins; on a tie the alias does, since it tracks the family
+            if best is None or key > best[0] or (key == best[0] and r["alias"] and not best[1]["alias"]):
+                newest[r["family"]] = (key, r)
+        for _, r in newest.values():
+            r["latest"] = True
+        for r in rows:
+            r.pop("alias")
+        return ev.Models(rows) if rows else None
 
     @staticmethod
     def _capabilities(data: dict) -> ev.Capabilities:

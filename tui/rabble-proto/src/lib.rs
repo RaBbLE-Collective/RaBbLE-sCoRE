@@ -132,6 +132,8 @@ pub enum Down {
     // session
     SessionStarted { session_id: String, model: String, cwd: String },
     SessionResumed { session_id: String },
+    /// The models Claude Code offers, for `/model`. Each: value, label, family, version, latest.
+    Models { models: Vec<Json> },
     Capabilities {
         slash_commands: Vec<String>,
         skills: Vec<String>,
@@ -408,7 +410,7 @@ mod tests {
         let kinds: std::collections::BTreeSet<String> = std::fs::read_to_string(path).unwrap().lines()
             .map(|l| serde_json::from_str::<Value>(l).unwrap()["type"].as_str().unwrap().to_owned()).collect();
         // Down's event variants: if this count changes, a variant was added without a fixture line
-        assert_eq!(kinds.len(), 22);
+        assert_eq!(kinds.len(), 23);
     }
 
     #[test]
