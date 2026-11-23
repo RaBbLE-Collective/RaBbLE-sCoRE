@@ -82,7 +82,7 @@ def banner(personas, color=True):
         hexcolor = MUTED if slug == "archivist" else m.get("color_base", MUTED)
         names.append(_paint(m["name"], hexcolor) if color else m["name"])
     sep = _paint(" · ", THREAD) if color else " · "
-    title = _gradient("RaBbLE", lead.get("color_base", "#ff2d78"), lead.get("color_variant", "#00f5ff")) if color else "RaBbLE"
+    title = _gradient("RaBbLE", lead.get("color_base", "#ff2d9b"), lead.get("color_variant", "#00f5ff")) if color else "RaBbLE"
     crew = _paint("the Crew", THREAD) if color else "the Crew"
     return f"{title} {crew}  {sep.join(names)}\n"
 
