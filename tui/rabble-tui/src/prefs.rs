@@ -106,12 +106,16 @@ impl Settings {
 
 /// `/model` argument to a model value: a picker label, else whatever was typed (Claude Code
 /// rejects what it does not know). `Some(None)` is "clear the override".
-pub fn resolve_model(arg: &str) -> Option<String> {
+pub fn resolve_model(arg: &str, models: &[ModelRow]) -> Option<String> {
     let arg = arg.trim();
     for (label, value) in MODELS {
         if arg.eq_ignore_ascii_case(label) {
             return value.map(str::to_owned);
         }
+    }
+    // the engine's list: a display label ("Haiku 4.5") or an id, in any case
+    if let Some(m) = models.iter().find(|m| arg.eq_ignore_ascii_case(&m.label) || arg.eq_ignore_ascii_case(&m.value)) {
+        return Some(m.value.clone());
     }
     Some(arg.to_owned())
 }
@@ -171,9 +175,12 @@ mod tests {
 
     #[test]
     fn resolve_model_maps_labels_and_passes_ids_through() {
-        assert_eq!(resolve_model("default"), None);
-        assert_eq!(resolve_model("Opus"), Some("opus".into()));
-        assert_eq!(resolve_model("fable"), Some("fable".into()));
-        assert_eq!(resolve_model(" claude-x-9 "), Some("claude-x-9".into()));
+        assert_eq!(resolve_model("default", &[]), None);
+        assert_eq!(resolve_model("Opus", &[]), Some("opus".into()));
+        assert_eq!(resolve_model("fable", &[]), Some("fable".into()));
+        assert_eq!(resolve_model(" claude-x-9 ", &[]), Some("claude-x-9".into()));
+        let m = rows_of(r#"[{"value":"claude-haiku-4-5-20251001","label":"Haiku 4.5","latest":false}]"#);
+        assert_eq!(resolve_model("haiku 4.5", &m), Some("claude-haiku-4-5-20251001".into()));
+        assert_eq!(resolve_model("Claude-Haiku-4-5-20251001", &m), Some("claude-haiku-4-5-20251001".into()));
     }
 }

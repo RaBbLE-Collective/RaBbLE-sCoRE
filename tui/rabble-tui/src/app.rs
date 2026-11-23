@@ -1417,7 +1417,7 @@ impl App {
                 if arg.is_empty() {
                     self.open_model_picker(false);
                 } else {
-                    self.set_model(prefs::resolve_model(arg));
+                    self.set_model(prefs::resolve_model(arg, &self.models));
                 }
             }
             "/mode" => {
