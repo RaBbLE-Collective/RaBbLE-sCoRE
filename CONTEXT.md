@@ -11,100 +11,7 @@ Intent → decompose → delegate → result. No execution surface of its own.
 
 ## What Is Done
 
-The history below keeps its original labels (Episode, Plot). That model was retired in S322; members now plan by milestone (`RaBbLE-Grimoire/registry/epochs/current.epoch.yml`) and carry semver. sCoRE's first release is Genesis, `0.1.0`.
-
-### Episode 1, Plot A — First Breath
-
-| Item | Status |
-|---|---|
-| Repo initialized at `RaBbLE-sCoRE/` | Done |
-| Clean `main` scaffold commit (Pulse Protocol style) | Done |
-| Full directory scaffold: agents, tasks, memory, scripts, grimoire, projects | Done |
-| `README.md`, `AGENT.md` | Done |
-| `.claude/settings.json` — Bash/Web blocked at tool level | Done |
-| Agent identities: `agents/score.md`, `memory.md`, `search.md`, `execution.md` | Done |
-| `scripts/dispatch-watch.sh` — inotify watcher, routes tasks to agents | Done |
-| `scripts/start-rabble.sh`, `stop-rabble.sh` | Done |
-| `scripts/hooks/session-start.sh`, `post-write.sh` | Done |
-| `grimoire/RaBbLE-sCoRE-Architecture.md`, `Roadmap.md` | Done |
-| `memory/patterns/dispatch-routing.md`, `dispatch-print-mode.md` | Done |
-| First live dispatch round-trip verified (TASK-0001-search) | Done |
-| Echo tag `echo-1.0` | Done |
-
-**Key lesson from Episode 1:** Dispatch must use `claude -p < prompt_file`. Interactive TUI absorbs keystrokes before Claude is ready. Full pattern in `memory/patterns/dispatch-print-mode.md`.
-
----
-
-### Episode 1, Plot B — sCoRE Live Session
-
-#### What was built
-
-| Item | File(s) | Notes |
-|---|---|---|
-| sCoRE identity injection | `CLAUDE.md` | `@agents/score.md` — loaded automatically by Claude Code on session start |
-| Agent tool blocked in sCoRE | `.claude/settings.json` | Added `Agent(*)` to deny list — sCoRE must delegate via task files, not spawn subagents |
-| Dispatch: agent isolation fix | `scripts/dispatch-watch.sh` | Agents run from `mktemp -d /tmp/rabble-agent-*` — project settings.json does not apply |
-| Dispatch: startup queue drain | `scripts/dispatch-watch.sh` | Processes existing files in `tasks/pending/` on watcher startup — no missed tasks after restart |
-| Dispatch: refactored | `scripts/dispatch-watch.sh` | Extracted `route_task()` function, used by both startup drain and inotify loop |
-| RaBbLE interactive shell | `scripts/rabble-shell.sh` | Custom REPL — not Claude Code TUI. Loading phase, spinners, dispatch notifications |
-| Start script updated | `scripts/start-rabble.sh` | Now launches `rabble-shell.sh` instead of raw `claude` |
-| System health check | `scripts/status.sh` | Shows sessions, task pipeline counts, dispatch log |
-| Agent isolation pattern | `memory/patterns/agent-isolation.md` | Documents the settings.json scope lesson |
-
-#### RaBbLE shell startup sequence
-
-```
-1.  Banner + tagline
-2.  [dispatch] check — starts it if not running
-3.  ⠋ loading sCoRE... — cold start absorbed here (WARMUP_PROMPT sent, response = greeting)
-4.  [sCoRE] ready
-5.  State report (session-start.sh)
-6.  RaBbLE: <greeting from sCoRE>
-7.  RaBbLE ▸ <prompt>
-```
-
-Per turn: spinner spins while `claude --continue -p` processes. After response, checks if new task files appeared and prints `⇢ dispatched TASK-XXXX → agent`.
-
-#### Key discoveries from Episode 2
-
-**1. Project settings.json applies to ALL Claude sessions from REPO_ROOT.**
-Dispatch agent sessions (execution, search) were inheriting sCoRE's Bash/Web deny rules.
-Fix: run all agent sessions from a temp working dir. Full pattern in `memory/patterns/agent-isolation.md`.
-
-**2. Claude Code Agent tool bypasses file-based delegation.**
-When sCoRE tried to fulfill a request using the built-in `Agent` tool, it spawned subagents
-that ALSO loaded CLAUDE.md and refused to use Bash. Fix: `Agent(*)` added to deny list in
-`.claude/settings.json`. sCoRE's only delegation path is writing to `tasks/pending/`.
-
-**3. The shell entity is RaBbLE, not sCoRE.**
-sCoRE is the internal coordination engine. The user-facing interactive shell is branded as
-RaBbLE. `score-shell.sh` is a redirect stub; `rabble-shell.sh` is the actual shell.
-
-**4. Pre-warm during loading absorbs cold start.**
-`claude -p` startup overhead is ~2–5s. Rather than making the user wait on first prompt,
-the loading phase sends a warmup message and uses the response as the RaBbLE greeting.
-All subsequent turns use `--continue` on the already-warm session.
-
----
-
----
-
-### Episode 1, Plot C — Server Merged, Collective → Grimoire
-
-#### What was absorbed
-
-| Item | Notes |
-|---|---|
-| `server/` — FastAPI intelligence service | Moved from RaBbLE-Server. Provides HTTP transport for sCoRE as a web API. |
-| `harness/` — deployment tooling | Moved from RaBbLE-Server. local.sh, env_gen.sh (the Railway tools were retired S250). |
-| `scripts/start-rabble.sh --with-server` | Optional flag to start uvicorn as `rabble-server` tmux session alongside sCoRE. |
-| `scripts/status.sh` server block | Displays rabble-server session state + /health response. |
-| RaBbLE-Server repo deprecated | CONTEXT.md updated to point here. |
-
-sCoRE can now be run as a local coordination shell (default) **or** as a web API endpoint
-(with `--with-server`). Server routes call LLM providers directly — task pipeline wiring is later work.
-
----
+The first sessions (the delegation shell, the server merge) and their lessons: `../RaBbLE-Grimoire/RaBbLE-sCoRE/RaBbLE-sCoRE-Context-History.md`. Two that still bind: dispatch runs `claude -p < prompt_file`, and agents run from a temp directory because a project's `settings.json` applies to every session started in it.
 
 ### The Beam — RaBbLE-Pocket's voice (S243)
 
@@ -124,7 +31,7 @@ Render's disk is ephemeral, so users and invites moved from JSON files to sqlite
 - Beam `mode: "translate"` (`lang`, `speak`): `server/translate.py` prompt, replies like a voice turn; protocol in the Grimoire Beam doc.
 - `GET /api/v1/admin/inventory` (counts and sizes only) and `GET /api/v1/admin/export` (tar.gz of db, audit log, transcripts on disk: pull it before a redeploy). Both admin only.
 - Guests: `GUEST_PER_GUEST_DAILY_TURNS` (100) per guest on top of the shared pool; `GUEST_ISSUE_PER_HOUR` (30) caps issuance. A turn is spent only after rate limiting, TOO SHORT and STT pass.
-- Never wipe data. Snapshots are never overwritten: `snapshots/score-<stamp>.db` + `snapshots/latest.json` (key, sha256, user/invite counts), newest `SNAPSHOT_KEEP` (8) kept, pruned only after a newer upload and never the pointer's object. Uploads need `PRAGMA integrity_check` and no >10% drop in users/invites versus the last snapshot (`SNAPSHOT_ALLOW_SHRINK=1` to allow on purpose); restores verify and fall back to older snapshots.
+- Never wipe data. Snapshots are never overwritten: `snapshots/score-<stamp>.db` + the R2 object `snapshots/latest`.json (key, sha256, user/invite counts), newest `SNAPSHOT_KEEP` (8) kept, pruned only after a newer upload and never the pointer's object. Uploads need `PRAGMA integrity_check` and no >10% drop in users/invites versus the last snapshot (`SNAPSHOT_ALLOW_SHRINK=1` to allow on purpose); restores verify and fall back to older snapshots.
 - Nothing runs silently empty: "no snapshot found" is a restore failure (local db, uploads OFF, ERROR log, retry every 5 min, state in `/admin/inventory` r2.snapshots, remembered across a restart via `.restore-pending`). **First boot of a new bucket:** set `R2_ALLOW_FRESH_START=1` for that one boot; it works only if the bucket holds no snapshot-looking object under any prefix and `snapshots/INITIALIZED` is absent (written after the first upload; delete it deliberately to ever re-init). Unset the flag afterwards.
 - Guests also stop while any Groq rate-limit window (from the `x-ratelimit-*` headers of chat, STT and TTS calls, `server/groqmeter.py`) is over `GUEST_GROQ_CUTOFF` (0.5) used; values and cutoff state are in `/admin/inventory` `groq`. Cold start (no headers yet) falls back to the daily pools. Groq's speech limits (audio seconds, the ~100 TTS requests/day) are covered only as far as Groq sends them in headers.
 - Security: API keys are stored as sha256 (`sha256:...`; plaintext only in the issuing response). The R2 snapshot and `/admin/export` still hold every account, BYO keys (Fernet under `JWT_SECRET`) and the transcripts on disk: treat the bucket, its token and the export as secrets. Old `data/users/*.json` files, if present, keep their plaintext keys.
@@ -137,7 +44,7 @@ Render's disk is ephemeral, so users and invites moved from JSON files to sqlite
 
 ## What Is Not Done Yet
 
-### Genesis checklist (formerly the Episode 1 exit conditions)
+### Genesis checklist
 
 | Item | Status |
 |---|---|
@@ -146,7 +53,7 @@ Render's disk is ephemeral, so users and invites moved from JSON files to sqlite
 | `server/api_test.py` Python test client | Done |
 | `harness/local.sh` starts server successfully | Needs verification |
 | Cloud deploy live | Done — https://score.joinrabble.world/health ✓ |
-| `RaBbLE-Grimoire/spells/deploy-score.sh` spell | Pending |
+| A deploy spell | Pending: `../RaBbLE-Grimoire/spells/render-ctl.sh` covers status and env |
 | `v0.1.0` and `genesis` tagged on `main` | Pending: Genesis pull request #1 |
 
 ### After Genesis
@@ -192,9 +99,9 @@ bash scripts/status.sh
 2. `AGENT.md` — rules and workspace map
 3. `agents/score.md` — sCoRE identity (what RaBbLE IS internally)
 4. `CLAUDE.md` — how sCoRE identity is injected into the session
-5. `grimoire/RaBbLE-sCoRE/RaBbLE-sCoRE-Architecture.md` — system design
+5. `../RaBbLE-Grimoire/RaBbLE-sCoRE/RaBbLE-sCoRE-Architecture.md` — system design
 6. `memory/patterns/dispatch-print-mode.md` — dispatch lesson (first breath)
 7. `memory/patterns/agent-isolation.md` — settings.json scope lesson
-8. `grimoire/RaBbLE-sCoRE/RaBbLE-sCoRE-Roadmap.md` — milestones and trajectory
+8. `../RaBbLE-Grimoire/RaBbLE-sCoRE/RaBbLE-sCoRE-Roadmap.md` — milestones and trajectory
 
-For Collective context: `grimoire/RaBbLE-Agent/RaBbLE-Collective.md`
+For Collective context: `../RaBbLE-Grimoire/RaBbLE-Agent/RaBbLE-Collective.md`
