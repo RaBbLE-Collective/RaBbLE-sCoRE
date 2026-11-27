@@ -213,10 +213,16 @@ def signup(body: SignupRequest, request: Request, bg: BackgroundTasks):
     return JSONResponse(created, status_code=201)
 
 
-@router.post("/login")
-def login(body: LoginRequest, request: Request):
+class NotVerified(Exception):
+    """The password was right but the emailed link has not been used yet."""
+
+
+def authenticate(identifier: str, password: str, request: Request) -> dict:
+    """The sign-in check shared by /login and the MCP OAuth page: rate limits, password, event log.
+    Returns the account row. Raises HTTPException(401) for bad credentials, NotVerified for an
+    unverified email."""
     ip = _ip(request)
-    ident = body.identifier.strip().lower()
+    ident = identifier.strip().lower()
     _limit(f"auth:login:ip:{ip}", 300, 20)
     acct = accounts.by_identifier(ident)
     # One budget per account whether the caller typed its username or its email (unknown names count
@@ -225,18 +231,27 @@ def login(body: LoginRequest, request: Request):
     who = _h(acct["user_id"] if acct else ident)
     _limit(f"auth:login:acct:{who}:{_h(ip)}", 900, 10)
     _limit(f"auth:login:acct-all:{who}", 3600, 60)
-    ok, rehash = accounts.verify_or_dummy(body.password, acct["password_hash"] if acct else None)
+    ok, rehash = accounts.verify_or_dummy(password, acct["password_hash"] if acct else None)
     if not (acct and ok) or acct["kind"] != "human":      # a non-human account never signs in with a password
         # the account id when the name matched one; what was typed is never logged (it may be a password or an email)
         _ev(request, acct["user_id"] if acct else None, "login.failure", "bad credentials" if acct else "unknown account")
         raise HTTPException(401, _BAD_LOGIN)
     if rehash:
-        accounts.set_password(acct["user_id"], body.password)
+        accounts.set_password(acct["user_id"], password)
     if accounts.require_verified() and not acct["email_verified"]:
         _ev(request, acct["user_id"], "login.failure", "email not verified")
+        raise NotVerified()
+    _ev(request, acct["user_id"], "login.success")
+    return acct
+
+
+@router.post("/login")
+def login(body: LoginRequest, request: Request):
+    try:
+        acct = authenticate(body.identifier, body.password, request)
+    except NotVerified:
         return JSONResponse({"detail": "Verify your email first: check your inbox for the link.",
                              "code": "email_not_verified"}, status_code=403)
-    _ev(request, acct["user_id"], "login.success")
     return _session(acct)
 
 

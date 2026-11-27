@@ -30,6 +30,8 @@ from pocket_routes import router as pocket_router
 from usage_routes import router as usage_router
 from beam import router as beam_router
 from node import router as node_router
+from grimoire_mcp import router as mcp_router
+from mcp_oauth import router as mcp_oauth_router
 
 logger = logging.getLogger("rabble")
 logging.basicConfig(level=logging.INFO)
@@ -115,6 +117,8 @@ app.include_router(usage_router)   # usage totals, limits and the account event 
 app.include_router(member_router)
 app.include_router(beam_router)   # RaBbLE-Pocket's voice link (beam.py)
 app.include_router(node_router)   # laptop node link (node.py)
+app.include_router(mcp_oauth_router)   # OAuth for the MCP: well-known metadata, register, login page, token (mcp_oauth.py)
+app.include_router(mcp_router)   # the Collective MCP: Grimoire read tools for Claude web and remote Claude Code (grimoire_mcp.py)
 
 
 # ── Request models ─────────────────────────────────────────────────────────────
