@@ -1,5 +1,6 @@
 {"type":"SessionStarted","session_id":"s1","model":"opus","cwd":"/home/x"}
 {"type":"Capabilities","slash_commands":["compact","endsession"],"skills":["endsession"],"mcp":[{"name":"notes","status":"connected"}],"plugins":["p"],"problems":["mcp x: failed"]}
+{"type":"Models","models":[{"value":"fable","label":"Fable 5.1","family":"fable","version":"5.1","latest":false}]}
 {"type":"SessionResumed","session_id":"s1"}
 {"type":"TextDelta","organ":"rabble","text":"hel"}
 {"type":"TextBlock","organ":"gobble","text":"found it"}

@@ -80,6 +80,14 @@ class Capabilities(Event):
 
 
 @dataclass(frozen=True, slots=True)
+class Models(Event):
+    """The models Claude Code offers right now, from its initialize response, so the face never
+    hardcodes them. Each: {"value" (what /model takes), "label", "family", "version", "latest"}.
+    `latest` marks the newest version of its family. Sent once, before Capabilities."""
+    models: list[dict[str, Any]]
+
+
+@dataclass(frozen=True, slots=True)
 class SessionResumed(Event):
     session_id: str
 

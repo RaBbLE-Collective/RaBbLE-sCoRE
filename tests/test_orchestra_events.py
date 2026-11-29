@@ -14,6 +14,7 @@ from orchestra import events as ev  # noqa: E402
 SAMPLES = [
     ev.SessionStarted("s1", "opus", "/home/x"),
     ev.Capabilities(["compact", "endsession"], ["endsession"], [{"name": "notes", "status": "connected"}], ["p"], ["mcp x: failed"]),
+    ev.Models([{"value": "fable", "label": "Fable 5.1", "family": "fable", "version": "5.1", "latest": False}]),
     ev.SessionResumed("s1"),
     ev.TextDelta(ev.LEAD, "hel"),
     ev.TextBlock("gobble", "found it"),
@@ -74,3 +75,20 @@ open('tests/fixtures/orchestra/all-events.jsonl','w').write(''.join(e.to_json()+
     path = os.path.join(os.path.dirname(__file__), "fixtures", "orchestra", "all-events.jsonl")
     assert [ev.from_json(line) for line in open(path, encoding="utf-8")] == SAMPLES
     assert {type(e).kind for e in SAMPLES} == set(ev._KINDS)
+
+
+def test_models_event_marks_the_newest_of_each_family():
+    from orchestra.sdk_map import SdkMapper
+    info = {"models": [
+        {"value": "default", "displayName": "Default"},
+        {"value": "opus", "resolvedModel": "claude-opus-5-5", "displayName": "Opus 5.5"},
+        {"value": "fable", "resolvedModel": "claude-fable-5-1", "displayName": "Fable 5.1"},
+        {"value": "claude-fable-5-2", "resolvedModel": "claude-fable-5-2", "displayName": "Fable 5.2"},
+        {"value": "claude-haiku-4-5-20251001", "resolvedModel": "claude-haiku-4-5-20251001", "displayName": "Haiku 4.5"},
+        {"value": "haiku", "resolvedModel": "claude-haiku-5-5", "displayName": "Haiku 5.5"},
+    ]}
+    rows = {r["value"]: r for r in SdkMapper.models_event(info).models}
+    assert "default" not in rows
+    assert [v for v, r in rows.items() if r["latest"]] == ["opus", "claude-fable-5-2", "haiku"]
+    assert rows["claude-haiku-4-5-20251001"]["version"] == "4.5"
+    assert SdkMapper.models_event(None) is None and SdkMapper.models_event({"models": []}) is None

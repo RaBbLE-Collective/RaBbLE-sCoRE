@@ -191,6 +191,7 @@ class Session:
     clients: set[Connection] = field(default_factory=set)
     # compact state, for a client whose since_seq fell off the ring
     caps: ev.Event | None = None
+    models: ev.Event | None = None
     started: ev.Event | None = None
     entropy: ev.Event | None = None
     usage: ev.Usage | None = None
@@ -231,6 +232,8 @@ class Session:
         match e:
             case ev.Capabilities():
                 self.caps = e
+            case ev.Models():
+                self.models = e
             case ev.SessionStarted() | ev.SessionResumed():
                 self.started = e
                 self.sdk_session_id = e.session_id
@@ -314,7 +317,7 @@ class Session:
             msg["id"] = rid
         c.send(msg)
         if gap:
-            for e in (self.caps, self.started, self.entropy, self.usage, *self.asks.values()):
+            for e in (self.models, self.caps, self.started, self.entropy, self.usage, *self.asks.values()):
                 if e is not None:
                     c.send({"session": self.id, **e.to_dict()})
         for seq, line, _n in self.ring:

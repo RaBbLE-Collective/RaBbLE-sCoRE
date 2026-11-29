@@ -63,7 +63,7 @@ impl Printer {
                 }
             }
             Down::UserSaid { sender, text, .. } => line(self, format!("{sender}> {text}")),
-            Down::Thinking { .. } | Down::ThinkingText { .. } | Down::ModelUsed { .. } => {}
+            Down::Models { .. } | Down::Thinking { .. } | Down::ThinkingText { .. } | Down::ModelUsed { .. } => {}
             Down::Narration { organ, text, .. } => {
                 line(self, if organ == "rabble" { format!("  . {text}") } else { format!("  . {organ}: {text}") })
             }
