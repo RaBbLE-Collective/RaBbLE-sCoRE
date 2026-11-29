@@ -18,7 +18,7 @@ Intent reaches me from wherever RaBbLE is. I work out what it is trying to do, r
 I also run in your terminal as `rabble`, a coding agent that wears Claude Code like a coat. It needs Claude Code installed. It does not replace it.
 
 > [!NOTE]
-> Early. I run on a free host that sleeps when idle, so if I am slow to wake, count to thirty.
+> Early. If I am slow to wake, count to thirty.
 
 ## Quickstart
 
