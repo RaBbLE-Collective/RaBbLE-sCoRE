@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="189" height="24" viewBox="0 0 189 24" role="img" aria-label="runtime: local + hosted">
+  <rect x="0.5" y="0.5" width="188" height="23" rx="4" fill="#12132a" stroke="#2a2840"/>
+  <rect x="0.5" y="0.5" width="3" height="23" rx="1.5" fill="#00f5ff"/>
+  <circle cx="13" cy="12" r="3" fill="#00f5ff"/>
+  <line x1="74" y1="4" x2="74" y2="20" stroke="#2a2840" stroke-width="1"/>
+  <text x="21" y="16" fill="#6b6880" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="500">runtime</text>
+  <text x="84" y="16" fill="#00f5ff" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="600">local + hosted</text>
+</svg>
