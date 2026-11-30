@@ -1,8 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="107" height="24" viewBox="0 0 107 24" role="img" aria-label="tui: rabble">
-  <rect x="0.5" y="0.5" width="106" height="23" rx="4" style="fill:var(--rabble-surface,#12132a);stroke:var(--rabble-border,#2a2840)"/>
-  <rect x="0.5" y="0.5" width="3" height="23" rx="1.5" style="fill:var(--rabble-violet,#bf5fff)"/>
-  <circle cx="13" cy="12" r="3" style="fill:var(--rabble-violet,#bf5fff)"/>
-  <line x1="46" y1="4" x2="46" y2="20" stroke-width="1" style="stroke:var(--rabble-border,#2a2840)"/>
-  <text x="21" y="16" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="500" style="fill:var(--rabble-muted,#6b6880)">tui</text>
-  <text x="56" y="16" font-family="JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="600" style="fill:var(--rabble-violet,#bf5fff)">rabble</text>
-</svg>

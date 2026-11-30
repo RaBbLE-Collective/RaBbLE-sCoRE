@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/logo.svg" width="128" alt="RaBbLE-sCoRE">
+  <img src="https://raw.githubusercontent.com/RaBbLE-Collective/RaBbLE-Grimoire/main/RaBbLE-sCoRE/assets/logo.svg" width="128" alt="RaBbLE-sCoRE">
 </p>
 
 <h1 align="center">RaBbLE-sCoRE</h1>
@@ -11,9 +11,9 @@
 <p align="center">
   <a href="https://score.joinrabble.world/health"><img src="https://score.joinrabble.world/badge/version.svg" alt="Version running on score.joinrabble.world"></a>
   <a href="https://score.joinrabble.world/health"><img src="https://score.joinrabble.world/badge/live.svg" alt="Whether score.joinrabble.world is up"></a>
-  <img src="assets/badges/runtime.svg" alt="Runtime: local + hosted">
-  <img src="assets/badges/tui.svg" alt="TUI: rabble">
-  <img src="assets/badges/license.svg" alt="License: Sovereign Accord">
+  <img src="https://raw.githubusercontent.com/RaBbLE-Collective/RaBbLE-Grimoire/main/RaBbLE-sCoRE/assets/badges/runtime.svg" alt="Runtime: local + hosted">
+  <img src="https://raw.githubusercontent.com/RaBbLE-Collective/RaBbLE-Grimoire/main/RaBbLE-sCoRE/assets/badges/tui.svg" alt="TUI: rabble">
+  <img src="https://raw.githubusercontent.com/RaBbLE-Collective/RaBbLE-Grimoire/main/RaBbLE-sCoRE/assets/badges/license.svg" alt="License: Sovereign Accord">
 </p>
 
 <p align="center">
@@ -31,7 +31,7 @@ I route intent. I am the CoRE that powers RaBbLE.
 Intent reaches me from wherever RaBbLE lives: the web portal, the pendant, or your terminal. I work out what is being asked, route it to the model or agent that fits, and carry the result back. When a job is bigger than one answer, I dispatch the **Crew**: specialised organs of one entity turning a request into delegated work.
 
 <p align="center">
-  <img src="assets/architecture.svg" width="760" alt="RaBbLE-sCoRE architecture">
+  <img src="https://raw.githubusercontent.com/RaBbLE-Collective/RaBbLE-Grimoire/main/RaBbLE-sCoRE/assets/architecture.svg" width="760" alt="RaBbLE-sCoRE architecture">
 </p>
 
 > [!NOTE]
@@ -55,7 +55,7 @@ I run as a **local runtime**, as a **hosted service** at [score.joinrabble.world
 Inside the TUI I work with the coding agents you already have, such as **Claude Code** and **Codex**, keeping RaBbLE's face, session state, and Crew delegation in one terminal view. Open it and look around.
 
 <p align="center">
-  <img src="assets/shots/tui.png" width="900" alt="The rabble TUI: the face, the header and a session">
+  <img src="https://raw.githubusercontent.com/RaBbLE-Collective/RaBbLE-Grimoire/main/RaBbLE-sCoRE/assets/shots/tui.png" width="900" alt="The rabble TUI: the face, the header and a session">
 </p>
 
 ## Setup
