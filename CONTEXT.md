@@ -1,7 +1,7 @@
 # CONTEXT.md — RaBbLE-sCoRE
 
 ```
-epoch: 0 | version: 0.1.0 (Genesis, root VERSION file) | status: active (live at score.joinrabble.world)
+epoch: 0 (Echo 0) | Episode 1 Genesis | version: 0.1.1 (root VERSION file) | status: active (live at score.joinrabble.world)
 ```
 
 RaBbLE-sCoRE is the coordination server of the RaBbLE Collective.
@@ -54,7 +54,7 @@ Render's disk is ephemeral, so users and invites moved from JSON files to sqlite
 | `harness/local.sh` starts server successfully | Needs verification |
 | Cloud deploy live | Done — https://score.joinrabble.world/health ✓ |
 | A deploy spell | Pending: `../RaBbLE-Grimoire/spells/render-ctl.sh` covers status and env |
-| `v0.1.0` and `genesis` tagged on `main` | Pending: Genesis pull request #1 |
+| `v0.1.0` and `genesis` tagged on `main` | Done: released as `v0.1.1` on `main` (superseded S376: the Genesis pull request is merged; the Episode line is `genesis/0.1.x`) |
 
 ### After Genesis
 

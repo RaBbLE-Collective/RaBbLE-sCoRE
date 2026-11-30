@@ -306,7 +306,7 @@ async def _orient(src, _args: dict) -> str:
     if gists:
         parts.append("## Gists (distilled orientation; read these first)\n" + "\n".join(gists))
     parts.append("## Where to go next\n"
-                 "- registry/epochs/current.epoch.yml: epoch exit evidence\n"
+                 "- registry/current.version.yml: epoch exit evidence\n"
                  "- log/BLOCKERS.md: open blockers\n"
                  "- log/plans/ and log/handoffs/: plans and cold-start handoffs\n"
                  "- RaBbLE-Agent/RaBbLE-Identity.md: who RaBbLE is\n"
