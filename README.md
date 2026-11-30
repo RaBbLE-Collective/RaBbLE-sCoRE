@@ -54,9 +54,9 @@ I run as a **local runtime**, as a **hosted service** at [score.joinrabble.world
 
 Inside the TUI I work with the coding agents you already have, such as **Claude Code** and **Codex**, keeping RaBbLE's face, session state, and Crew delegation in one terminal view. Open it and look around.
 
-### Screenshots
-
-Coming.
+<p align="center">
+  <img src="assets/shots/tui.png" width="900" alt="The rabble TUI: the face, the header and a session">
+</p>
 
 ## Setup
 

@@ -3,42 +3,42 @@
   
   <defs>
     <radialGradient id="bg-glow" cx="50%" cy="50%" r="65%">
-      <stop offset="0%" stop-color="#1a1b2e"/>
-      <stop offset="100%" stop-color="#0a0010"/>
+      <stop offset="0%" style="stop-color:var(--rabble-raised,#1a1b2e)"/>
+      <stop offset="100%" style="stop-color:var(--rabble-bg,#0a0010)"/>
     </radialGradient>
     <radialGradient id="glyph-m" cx="50%" cy="40%" r="70%">
-      <stop offset="0%" stop-color="#ff79c6"/>
-      <stop offset="65%" stop-color="#ff2d9b"/>
-      <stop offset="100%" stop-color="#ff2d9b"/>
+      <stop offset="0%" style="stop-color:var(--rabble-pink,#ff79c6)"/>
+      <stop offset="65%" style="stop-color:var(--rabble-magenta,#ff2d9b)"/>
+      <stop offset="100%" style="stop-color:var(--rabble-magenta,#ff2d9b)"/>
     </radialGradient>
     <radialGradient id="glyph-c" cx="50%" cy="40%" r="70%">
-      <stop offset="0%" stop-color="#e8e6f0"/>
-      <stop offset="55%" stop-color="#00f5ff"/>
-      <stop offset="100%" stop-color="#00f5ff"/>
+      <stop offset="0%" style="stop-color:var(--rabble-text,#e8e6f0)"/>
+      <stop offset="55%" style="stop-color:var(--rabble-cyan,#00f5ff)"/>
+      <stop offset="100%" style="stop-color:var(--rabble-cyan,#00f5ff)"/>
     </radialGradient>
     <filter id="glow-m" x="-60%" y="-60%" width="220%" height="220%">
       <feGaussianBlur stdDeviation="5" result="b"/>
-      <feFlood flood-color="#ff2d9b" flood-opacity="0.75" result="c"/>
+      <feFlood flood-opacity="0.75" result="c" style="flood-color:var(--rabble-magenta,#ff2d9b)"/>
       <feComposite in="c" in2="b" operator="in" result="g"/>
       <feMerge><feMergeNode in="g"/><feMergeNode in="SourceGraphic"/></feMerge>
     </filter>
     <filter id="glow-c" x="-60%" y="-60%" width="220%" height="220%">
       <feGaussianBlur stdDeviation="5" result="b"/>
-      <feFlood flood-color="#00f5ff" flood-opacity="0.75" result="c"/>
+      <feFlood flood-opacity="0.75" result="c" style="flood-color:var(--rabble-cyan,#00f5ff)"/>
       <feComposite in="c" in2="b" operator="in" result="g"/>
       <feMerge><feMergeNode in="g"/><feMergeNode in="SourceGraphic"/></feMerge>
     </filter>
     <filter id="glow-v" x="-60%" y="-60%" width="220%" height="220%">
       <feGaussianBlur stdDeviation="4" result="b"/>
-      <feFlood flood-color="#bf5fff" flood-opacity="0.7" result="c"/>
+      <feFlood flood-opacity="0.7" result="c" style="flood-color:var(--rabble-violet,#bf5fff)"/>
       <feComposite in="c" in2="b" operator="in" result="g"/>
       <feMerge><feMergeNode in="g"/><feMergeNode in="SourceGraphic"/></feMerge>
     </filter>
   </defs>
 
-  <rect x="1" y="1" width="758" height="278" rx="10" fill="#0a0010" stroke="#2a2840" stroke-width="1.5"/>
+  <rect x="1" y="1" width="758" height="278" rx="10" stroke-width="1.5" style="fill:var(--rabble-bg,#0a0010);stroke:var(--rabble-border,#2a2840)"/>
   <!-- Subtle grid -->
-  <g stroke="#2a2840" stroke-width="0.6" opacity="0.45">
+  <g stroke-width="0.6" opacity="0.45" style="stroke:var(--rabble-border,#2a2840)">
     <line x1="0" y1="70" x2="760" y2="70"/>
     <line x1="0" y1="140" x2="760" y2="140"/>
     <line x1="0" y1="210" x2="760" y2="210"/>
@@ -48,43 +48,43 @@
   </g>
   <!-- Flow connectors -->
   <g fill="none" stroke-width="1.8">
-    <path d="M150,74 L150,92 L320,92 L320,108" stroke="#00f5ff"/>
-    <path d="M380,74 L380,108" stroke="#00f5ff"/>
-    <path d="M610,74 L610,92 L440,92 L440,108" stroke="#00f5ff"/>
-    <path d="M320,172 L320,188 L150,188 L150,206" stroke="#bf5fff"/>
-    <path d="M380,172 L380,206" stroke="#bf5fff"/>
-    <path d="M440,172 L440,188 L610,188 L610,206" stroke="#bf5fff"/>
+    <path d="M150,74 L150,92 L320,92 L320,108" style="stroke:var(--rabble-cyan,#00f5ff)"/>
+    <path d="M380,74 L380,108" style="stroke:var(--rabble-cyan,#00f5ff)"/>
+    <path d="M610,74 L610,92 L440,92 L440,108" style="stroke:var(--rabble-cyan,#00f5ff)"/>
+    <path d="M320,172 L320,188 L150,188 L150,206" style="stroke:var(--rabble-violet,#bf5fff)"/>
+    <path d="M380,172 L380,206" style="stroke:var(--rabble-violet,#bf5fff)"/>
+    <path d="M440,172 L440,188 L610,188 L610,206" style="stroke:var(--rabble-violet,#bf5fff)"/>
   </g>
   <!-- Top row: Surfaces -->
   <g font-family="JetBrains Mono, ui-monospace, monospace">
-    <rect x="65" y="26" width="170" height="48" rx="6" fill="#12132a" stroke="#00f5ff" stroke-width="1.2"/>
-    <text x="150" y="47" text-anchor="middle" fill="#00f5ff" font-size="12" font-weight="600">RaBbLE-World</text>
-    <text x="150" y="63" text-anchor="middle" fill="#6b6880" font-size="10">web portal + chat</text>
+    <rect x="65" y="26" width="170" height="48" rx="6" stroke-width="1.2" style="fill:var(--rabble-surface,#12132a);stroke:var(--rabble-cyan,#00f5ff)"/>
+    <text x="150" y="47" text-anchor="middle" font-size="12" font-weight="600" style="fill:var(--rabble-cyan,#00f5ff)">RaBbLE-World</text>
+    <text x="150" y="63" text-anchor="middle" font-size="10" style="fill:var(--rabble-muted,#6b6880)">web portal + chat</text>
 
-    <rect x="295" y="26" width="170" height="48" rx="6" fill="#12132a" stroke="#00f5ff" stroke-width="1.2"/>
-    <text x="380" y="47" text-anchor="middle" fill="#00f5ff" font-size="12" font-weight="600">RaBbLE-Pocket</text>
-    <text x="380" y="63" text-anchor="middle" fill="#6b6880" font-size="10">ESP32-S3 voice beam</text>
+    <rect x="295" y="26" width="170" height="48" rx="6" stroke-width="1.2" style="fill:var(--rabble-surface,#12132a);stroke:var(--rabble-cyan,#00f5ff)"/>
+    <text x="380" y="47" text-anchor="middle" font-size="12" font-weight="600" style="fill:var(--rabble-cyan,#00f5ff)">RaBbLE-Pocket</text>
+    <text x="380" y="63" text-anchor="middle" font-size="10" style="fill:var(--rabble-muted,#6b6880)">ESP32-S3 voice beam</text>
 
-    <rect x="525" y="26" width="170" height="48" rx="6" fill="#12132a" stroke="#00f5ff" stroke-width="1.2"/>
-    <text x="610" y="47" text-anchor="middle" fill="#00f5ff" font-size="12" font-weight="600">TUI (rabble)</text>
-    <text x="610" y="63" text-anchor="middle" fill="#6b6880" font-size="10">terminal coding agent</text>
+    <rect x="525" y="26" width="170" height="48" rx="6" stroke-width="1.2" style="fill:var(--rabble-surface,#12132a);stroke:var(--rabble-cyan,#00f5ff)"/>
+    <text x="610" y="47" text-anchor="middle" font-size="12" font-weight="600" style="fill:var(--rabble-cyan,#00f5ff)">TUI (rabble)</text>
+    <text x="610" y="63" text-anchor="middle" font-size="10" style="fill:var(--rabble-muted,#6b6880)">terminal coding agent</text>
 
     <!-- Center: sCoRE -->
-    <rect x="210" y="108" width="340" height="64" rx="8" fill="#1a1b2e" stroke="#ff2d9b" stroke-width="2" filter="url(#glow-m)"/>
-    <text x="380" y="135" text-anchor="middle" fill="#e8e6f0" font-size="15" font-weight="700">RaBbLE-sCoRE</text>
-    <text x="380" y="156" text-anchor="middle" fill="#ff79c6" font-size="11">Intent Router  ·  Sessions  ·  Crew</text>
+    <rect x="210" y="108" width="340" height="64" rx="8" stroke-width="2" filter="url(#glow-m)" style="fill:var(--rabble-raised,#1a1b2e);stroke:var(--rabble-magenta,#ff2d9b)"/>
+    <text x="380" y="135" text-anchor="middle" font-size="15" font-weight="700" style="fill:var(--rabble-text,#e8e6f0)">RaBbLE-sCoRE</text>
+    <text x="380" y="156" text-anchor="middle" font-size="11" style="fill:var(--rabble-pink,#ff79c6)">Intent Router  ·  Sessions  ·  Crew</text>
 
     <!-- Bottom row: Execution -->
-    <rect x="65" y="206" width="170" height="48" rx="6" fill="#12132a" stroke="#bf5fff" stroke-width="1.2"/>
-    <text x="150" y="227" text-anchor="middle" fill="#bf5fff" font-size="12" font-weight="600">Claude Code</text>
-    <text x="150" y="243" text-anchor="middle" fill="#6b6880" font-size="10">local coding harness</text>
+    <rect x="65" y="206" width="170" height="48" rx="6" stroke-width="1.2" style="fill:var(--rabble-surface,#12132a);stroke:var(--rabble-violet,#bf5fff)"/>
+    <text x="150" y="227" text-anchor="middle" font-size="12" font-weight="600" style="fill:var(--rabble-violet,#bf5fff)">Claude Code</text>
+    <text x="150" y="243" text-anchor="middle" font-size="10" style="fill:var(--rabble-muted,#6b6880)">local coding harness</text>
 
-    <rect x="295" y="206" width="170" height="48" rx="6" fill="#12132a" stroke="#bf5fff" stroke-width="1.2"/>
-    <text x="380" y="227" text-anchor="middle" fill="#bf5fff" font-size="12" font-weight="600">Codex</text>
-    <text x="380" y="243" text-anchor="middle" fill="#6b6880" font-size="10">local coding harness</text>
+    <rect x="295" y="206" width="170" height="48" rx="6" stroke-width="1.2" style="fill:var(--rabble-surface,#12132a);stroke:var(--rabble-violet,#bf5fff)"/>
+    <text x="380" y="227" text-anchor="middle" font-size="12" font-weight="600" style="fill:var(--rabble-violet,#bf5fff)">Codex</text>
+    <text x="380" y="243" text-anchor="middle" font-size="10" style="fill:var(--rabble-muted,#6b6880)">local coding harness</text>
 
-    <rect x="525" y="206" width="170" height="48" rx="6" fill="#12132a" stroke="#bf5fff" stroke-width="1.2"/>
-    <text x="610" y="227" text-anchor="middle" fill="#bf5fff" font-size="12" font-weight="600">Models &amp; Tools</text>
-    <text x="610" y="243" text-anchor="middle" fill="#6b6880" font-size="10">routed by intent</text>
+    <rect x="525" y="206" width="170" height="48" rx="6" stroke-width="1.2" style="fill:var(--rabble-surface,#12132a);stroke:var(--rabble-violet,#bf5fff)"/>
+    <text x="610" y="227" text-anchor="middle" font-size="12" font-weight="600" style="fill:var(--rabble-violet,#bf5fff)">Models &amp; Tools</text>
+    <text x="610" y="243" text-anchor="middle" font-size="10" style="fill:var(--rabble-muted,#6b6880)">routed by intent</text>
   </g>
 </svg>
