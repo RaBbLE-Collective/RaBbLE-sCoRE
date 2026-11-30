@@ -1,0 +1,6 @@
+{"type":"SessionStarted","session_id":"s","model":"opus","cwd":"~/RaBbLE-Collective"}
+{"type":"UserSaid","sender":"mark","text":"make the readmes live on the genesis branches. I don't want different human and agent instructions, and all the rendering should use Aether CSS styling and look RaBbLE native.","client":"shot"}
+{"type":"TextBlock","organ":"RaBbLE","text":"Gemini's work is already committed on new-horizons. The SVG colours are palette values but bare attributes, so I am turning them into Aether tokens, var(--rabble-cyan, fallback), and checking every file renders pixel-identical."}
+{"type":"ToolCall","organ":"RaBbLE","id":"t1","name":"Bash","input":{"command":"python3 spells/svg-tokens.py assets/ RaBbLE-*/assets/"}}
+{"type":"ToolResult","organ":"RaBbLE","id":"t1","ok":true,"summary":"48 files tokenised, 48 of 48 render identical"}
+{"type":"TextBlock","organ":"RaBbLE","text":"Next: one Quickstart in every README, then genesis/0.1.x."}
