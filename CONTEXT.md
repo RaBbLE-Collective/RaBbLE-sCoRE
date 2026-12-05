@@ -1,7 +1,7 @@
 # CONTEXT.md — RaBbLE-sCoRE
 
 ```
-epoch: 0 | version: 0.1.0 (Genesis, root VERSION file) | status: active (live at score.joinrabble.world)
+epoch: 0 | version: 0.1.1 (Genesis, root VERSION file) | status: active (live at score.joinrabble.world)
 ```
 
 RaBbLE-sCoRE is the coordination server of the RaBbLE Collective.
