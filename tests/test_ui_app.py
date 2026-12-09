@@ -100,7 +100,7 @@ async def test_organ_turn_notices(tmp_path):
         texts = " ".join(str(w.render()) for w in app.transcript.query("Static.notice"))
         assert "Explore started" in texts and "Explore completed" in texts
         assert md_sources(app).count("sdk_map.py") == 2  # organ block + lead answer
-        out = Path("/home/rabble/RaBbLE-Collective/RaBbLE-BaBbLE/tmp/face")
+        out = Path("/home/rabble/RaBbLE-Collective/RaBbLE-JuMbLE/tmp/face")
         if out.is_dir():
             app.save_screenshot("ui-organ-turn.svg", path=str(out))
 

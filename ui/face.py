@@ -9,7 +9,7 @@ RaBbLE-NeBuLA/src/backends/alive-backend.js so both bodies share one creature.
 Colours come from RaBbLE-Grimoire/RaBbLE-Agent/RaBbLE-Palette.md at runtime (via ui.theme).
 
 The eyes and portals follow the rig baseline in RaBbLE-NeBuLA/specs/rig/entity-rig.json (tests pin it);
-the prototype in RaBbLE-BaBbLE/prototypes/terminal-face/ is the older reference and no longer matches.
+the prototype in RaBbLE-JuMbLE/prototypes/terminal-face/ is the older reference and no longer matches.
 FaceWidget is the Textual body.
 """
 
