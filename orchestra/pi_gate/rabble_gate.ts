@@ -8,6 +8,7 @@ const TOOLS = new Set(["read", "grep", "find", "ls", "edit", "write"]);
 // the engine refuses to use a session whose gate has not said this
 const READY = "rabble-gate-ready";
 
+// called by pi when it loads the extension; registers the two handlers
 export default function (pi) {
   pi.on("session_start", async (_event, ctx) => {
     ctx.ui.notify(READY, "info");

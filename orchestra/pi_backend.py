@@ -47,6 +47,7 @@ EDITS = {"Edit", "Write"}
 
 
 def pi_program() -> str | None:
+    """Path of the `pi` program, or None when it is not installed."""
     override = os.environ.get("RABBLE_PI")
     if override:
         return override
@@ -86,16 +87,19 @@ class _Asks:
     """Questions waiting on the Observer; the server reads `pending` to replay them to a new face."""
 
     def __init__(self):
+        """Start with no question waiting."""
         self.waiting: dict[str, asyncio.Future] = {}
 
     @property
     def pending(self) -> list[str]:
+        """Ids of the questions still unanswered."""
         return list(self.waiting)
 
 
 class PiBackend(_Queued):
     def __init__(self, cwd: str | Path, *, model: str, permission_mode: str | None = None,
                  trust_override: str | None = None, entropy: Entropy | None = None):
+        """Set up a session in `cwd` for one local model; nothing starts until start()."""
         super().__init__()
         self.cwd = str(cwd)
         self.model = model
@@ -132,11 +136,13 @@ class PiBackend(_Queued):
         return folder
 
     def command(self) -> list[str]:
+        """The `pi` command line: RPC mode, our gate as its only extension, file tools only."""
         return [pi_program(), "--mode", "rpc", "--no-session", "--provider", "local",
                 "--model", local_models.wire_name(self.model), "--tools", TOOLS,
                 "--no-extensions", "-e", str(GATE), "--no-skills", "--no-context-files", "--no-prompt-templates"]
 
     async def start(self) -> None:
+        """Start the model server and `pi`; raises if the gate does not report in START_TIMEOUT_S."""
         await asyncio.to_thread(local_models.ensure_server)
         folder = await asyncio.to_thread(self._write_config)
         env = dict(os.environ, PI_CODING_AGENT_DIR=str(folder), PI_OFFLINE="1")   # no version or catalogue calls
@@ -152,6 +158,7 @@ class PiBackend(_Queued):
         self._announce()
 
     def _announce(self) -> None:
+        """Tell the face what was started: models, session id and entropy."""
         name = local_models.wire_name(self.model)
         rows = local_models.picker_rows()
         rows += [{"value": alias, "label": alias, "family": alias, "version": None, "latest": True}
@@ -164,11 +171,13 @@ class PiBackend(_Queued):
         self._report_entropy()
 
     def _report_entropy(self) -> None:
+        """Send the session's current entropy score to the face."""
         entropy = self.entropy
         self.emit(ev.EntropyChanged(entropy.score, entropy.band, entropy.trust, "", entropy.capability(),
                                     entropy.capabilities(), entropy.local, entropy.base_capability, entropy.stability))
 
     async def close(self) -> None:
+        """Refuse open asks, stop `pi` (killed after 5 seconds) and end the event stream."""
         self._deny_all()
         process = self._process
         if process and process.returncode is None:
@@ -184,12 +193,14 @@ class PiBackend(_Queued):
 
     # ── the face's calls ────────────────────────────────────────────────────
     async def _tell(self, record: dict[str, Any]) -> None:
+        """Write one JSON record to `pi`; raises RuntimeError once it has exited."""
         if not self._process or self._process.returncode is not None:
             raise RuntimeError("the pi session has ended")
         self._process.stdin.write((json.dumps(record) + "\n").encode())
         await self._process.stdin.drain()
 
     async def send(self, text: str) -> None:
+        """Give `pi` what the Observer typed; during a turn it is queued to steer it."""
         record: dict[str, Any] = {"type": "prompt", "message": text}
         if self._busy:   # said while it is working: delivered after the current step
             record["streamingBehavior"] = "steer"
@@ -197,11 +208,13 @@ class PiBackend(_Queued):
         await self._tell(record)
 
     async def interrupt(self) -> None:
+        """Refuse open asks, drop queued messages and abort the turn."""
         self._deny_all()
         await self._tell({"type": "clear_queue"})
         await self._tell({"type": "abort"})
 
     def answer(self, ask_id: str, reply: ev.PermissionReply) -> bool:
+        """Deliver the Observer's answer; False when that question is not waiting."""
         future = self.permissions.waiting.get(ask_id)
         if future is None or future.done():
             return False
@@ -209,21 +222,25 @@ class PiBackend(_Queued):
         return True
 
     async def set_model(self, model: str | None) -> None:
+        """Switch to another local model in the same session."""
         if not local_models.is_local(model):
             raise ValueError("switching between cloud and local models takes a new session: /clear")
         await self._tell({"type": "set_model", "provider": "local", "modelId": local_models.wire_name(model)})
         self.model = model
 
     async def set_permission_mode(self, mode: str) -> None:
+        """Change the mode that passes() reads."""
         self.permission_mode = mode
 
     def set_trust(self, profile: str | None) -> None:
+        """Change the trust profile; None goes back to what entropy earns."""
         self.trust_override = profile
 
     async def stop_task(self, task_id: str) -> None:
         """pi has no background tasks."""
 
     def trust_profile(self) -> str:
+        """The trust profile in force: the override, else the entropy score's."""
         return self.trust_override if self.trust_override in trust.PROFILES else self.entropy.trust
 
     # ── permissions ─────────────────────────────────────────────────────────
@@ -249,6 +266,7 @@ class PiBackend(_Queued):
         return self.trust_profile() != "strict" and self.permission_mode in ("acceptEdits", "bypassPermissions")
 
     async def _decide(self, request_id: str, call: dict[str, Any]) -> None:
+        """Answer one gate question, asking the Observer unless the call passes on its own."""
         tool, tool_input = claude_shape(call["tool"], call.get("input") or {})
         if self.passes(tool, tool_input):
             await self._tell({"type": "extension_ui_response", "id": request_id, "confirmed": True})
@@ -269,12 +287,14 @@ class PiBackend(_Queued):
             await self._tell({"type": "extension_ui_response", "id": request_id, "confirmed": approved})
 
     def _deny_all(self) -> None:
+        """Refuse every open question, so nothing is left waiting."""
         for future in list(self.permissions.waiting.values()):
             if not future.done():
                 future.set_result(ev.PermissionReply("deny", "Interrupted."))
 
     # ── what pi says ────────────────────────────────────────────────────────
     async def _run(self) -> None:
+        """Read `pi` output line by line until it exits; reports a turn cut short."""
         try:
             while line := await self._process.stdout.readline():
                 try:
@@ -290,6 +310,7 @@ class PiBackend(_Queued):
             self._finish()
 
     def _handle(self, record: dict[str, Any]) -> None:
+        """Turn one `pi` record into engine events."""
         kind = record.get("type")
         if kind == "extension_ui_request":
             if record.get("method") == "notify" and record.get("message") == GATE_READY:
@@ -327,6 +348,7 @@ class PiBackend(_Queued):
             self.emit(ev.TurnDone("aborted" if record.get("aborted") else "end_turn"))
 
     def _message_done(self, message: dict[str, Any]) -> None:
+        """Close an assistant message: full text, any model error and context use."""
         if message.get("role") != "assistant":
             return
         self._thinking = False
