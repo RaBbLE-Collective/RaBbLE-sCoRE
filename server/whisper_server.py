@@ -131,6 +131,7 @@ def transcribe(file: UploadFile = File(...), model: str = Form(default=""),
 
 
 def main() -> None:
+    """Load the model and serve."""
     import uvicorn
     logging.basicConfig(level=logging.INFO)
     uvicorn.run(app, host=os.getenv("WHISPER_HOST", "127.0.0.1"), port=int(os.getenv("WHISPER_PORT", "8001")))

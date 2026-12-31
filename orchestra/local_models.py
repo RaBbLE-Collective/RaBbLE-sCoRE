@@ -55,10 +55,12 @@ def claude_cli() -> str | None:
 
 
 def server_url() -> str:
+    """Base URL of the local model server, without a trailing slash."""
     return os.environ.get("RABBLE_LOCAL_LLM_URL", DEFAULT_URL).rstrip("/")
 
 
 def is_local(model: str | None) -> bool:
+    """True for a model name that means a model on this machine."""
     return bool(model) and model.startswith(PREFIX)
 
 
@@ -119,6 +121,7 @@ def served_names() -> list[str] | None:
 
 
 def log_path() -> Path:
+    """Where the model server started by the engine writes its output."""
     state = os.environ.get("XDG_STATE_HOME") or str(Path.home() / ".local" / "state")
     return Path(state) / "RaBbLE" / "llama-router.log"
 

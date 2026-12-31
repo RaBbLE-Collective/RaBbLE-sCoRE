@@ -59,6 +59,7 @@ def read_pcm(path: str) -> bytes:
 
 
 def wav_bytes(pcm: bytes) -> bytes:
+    """Wrap raw 16-bit PCM in a WAV header."""
     buf = io.BytesIO()
     with wave.open(buf, "wb") as wav:
         wav.setnchannels(1)
@@ -69,6 +70,7 @@ def wav_bytes(pcm: bytes) -> bytes:
 
 
 async def probe(url: str, pcm: bytes, speak: bool, out_path: str | None) -> int:
+    """Play one question into a beam and print what comes back."""
     key = os.getenv("BEAM_KEY", "").strip()
     headers = {"Authorization": f"Bearer {key}"} if key else {}
     reply_pcm = bytearray()
@@ -126,6 +128,7 @@ async def probe(url: str, pcm: bytes, speak: bool, out_path: str | None) -> int:
 
 
 def main() -> None:
+    """Parse the command line and run the probe."""
     parser = argparse.ArgumentParser(description="Send one voice turn to a RaBbLE beam endpoint.")
     parser.add_argument("url", help="ws://host:port/api/v1/beam or wss://...")
     parser.add_argument("wav", help="16-bit PCM WAV with the question")

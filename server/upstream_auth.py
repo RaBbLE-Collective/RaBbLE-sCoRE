@@ -58,6 +58,7 @@ def enabled() -> bool:
 
 
 def _cache_s() -> float:
+    """Seconds an accepted key is trusted before it is asked about again."""
     try:
         return max(0.0, float(os.getenv("SCORE_AUTH_CACHE_S", DEFAULT_CACHE_S)))
     except ValueError:
@@ -65,6 +66,7 @@ def _cache_s() -> float:
 
 
 def _timeout_s() -> float:
+    """Seconds to wait for the upstream sCoRE."""
     try:
         return max(0.5, float(os.getenv("SCORE_AUTH_TIMEOUT_S", DEFAULT_TIMEOUT_S)))
     except ValueError:
