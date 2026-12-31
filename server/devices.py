@@ -129,8 +129,17 @@ def resolve(key: str) -> dict | None:
     if not key.startswith(PREFIX):
         return None
     if upstream_auth.enabled():
-        return upstream_auth.resolve(key)
+        return _allowed_here(upstream_auth.resolve(key))
     return resolve_local(key)
+
+
+def _allowed_here(owner: dict | None) -> dict | None:
+    """A node belongs to some accounts, not to everyone the public sCoRE knows. SCORE_NODE_OWNERS
+    is a comma list of handles that may log in; unset or empty lets nobody in."""
+    handles = {h.strip().lower() for h in os.getenv("SCORE_NODE_OWNERS", "").split(",") if h.strip()}
+    if owner and str(owner.get("handle", "")).lower() in handles:
+        return owner
+    return None
 
 
 def resolve_local(key: str) -> dict | None:

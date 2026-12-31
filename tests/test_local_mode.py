@@ -134,12 +134,21 @@ def test_config_checks(monkeypatch):
     assert not upstream_auth.enabled()
 
 
-def test_devices_resolve_goes_upstream_only_for_device_keys(node):
+def test_devices_resolve_goes_upstream_only_for_device_keys(node, monkeypatch):
     calls, script = node
+    monkeypatch.setenv("SCORE_NODE_OWNERS", OWNER["handle"])
     script.append(FakeResponse(200, OWNER))
     assert devices.resolve(KEY) == OWNER
     assert devices.resolve("not-a-device-key") is None   # never leaves the machine
     assert len(calls) == 1
+
+
+@pytest.mark.parametrize("owners", ["", "someone-else"])
+def test_a_node_refuses_accounts_it_does_not_belong_to(node, monkeypatch, owners):
+    calls, script = node
+    script.append(FakeResponse(200, OWNER))
+    monkeypatch.setenv("SCORE_NODE_OWNERS", owners)
+    assert devices.resolve(KEY) is None
 
 
 # ── the answering side (public sCoRE) ────────────────────────────────────────

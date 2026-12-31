@@ -1,0 +1,144 @@
+{
+  "llama": {
+    "build": "b13869",
+    "licence": "MIT",
+    "platforms": {
+      "windows-cuda": [
+        {
+          "file": "llama-b13869-bin-win-cuda-12.4-x64.zip",
+          "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13869/llama-b13869-bin-win-cuda-12.4-x64.zip",
+          "size": 393864937,
+          "sha256": "c7383df40c971b27e2f6ee202f2f166a12ed72711ac058219ae0085ea8ebaced"
+        },
+        {
+          "file": "cudart-llama-bin-win-cuda-12.4-x64.zip",
+          "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13869/cudart-llama-bin-win-cuda-12.4-x64.zip",
+          "size": 391443627,
+          "sha256": "8c79a9b226de4b3cacfd1f83d24f962d0773be79f1e7b75c6af4ded7e32ae1d6"
+        }
+      ],
+      "windows-vulkan": [
+        {
+          "file": "llama-b13869-bin-win-vulkan-x64.zip",
+          "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13869/llama-b13869-bin-win-vulkan-x64.zip",
+          "size": 31264661,
+          "sha256": "c9f6c2bd7913e3ed8ed03d3e461498485e59670e5c0e0d1be880faa40bdf6a47"
+        }
+      ],
+      "windows-cpu": [
+        {
+          "file": "llama-b13869-bin-win-cpu-x64.zip",
+          "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13869/llama-b13869-bin-win-cpu-x64.zip",
+          "size": 27843009,
+          "sha256": "6521524fa90c5dc8f7f0f1b03796c944868c9a2064c66a921b48e58be30ad2fa"
+        }
+      ],
+      "macos-arm64": [
+        {
+          "file": "llama-b13869-bin-macos-arm64.tar.gz",
+          "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13869/llama-b13869-bin-macos-arm64.tar.gz",
+          "size": 17997357,
+          "sha256": "cd166e936271340ac6cc9706e95cf7677b236742004a224cdb9f68c0b66fdd2a"
+        }
+      ],
+      "linux-vulkan": [
+        {
+          "file": "llama-b13869-bin-ubuntu-vulkan-x64.tar.gz",
+          "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13869/llama-b13869-bin-ubuntu-vulkan-x64.tar.gz",
+          "size": 33133331,
+          "sha256": "8c3a5a72fcb76a6a02aff0c903516c05fc2a22ed3fab798a7274d24b94342da7"
+        }
+      ]
+    }
+  },
+  "default_model": "ministral-3b",
+  "models": [
+    {
+      "name": "ministral-3b",
+      "licence": "Apache-2.0",
+      "min_vram_mib": 4000,
+      "note": "The default. 10/24 on the S390 note sorting test; not yet tested as a Pocket voice.",
+      "preset": {
+        "ctx-size": 8192
+      },
+      "files": [
+        {
+          "file": "Ministral-3-3B-Instruct-2512-Q4_K_M.gguf",
+          "size": 2147023008,
+          "sha256": "9ed150d4367e68df0ac8e1540f6ddc65b42d0ee26378329d1ecbca60f93fc5f8",
+          "url": "https://huggingface.co/mistralai/Ministral-3-3B-Instruct-2512-GGUF/resolve/eb599d408350ea2bb60452cb86be7c7b2fc28227/Ministral-3-3B-Instruct-2512-Q4_K_M.gguf"
+        }
+      ]
+    },
+    {
+      "name": "lfm3-1.7b",
+      "licence": "LFM Open License v1.0 (not Apache/MIT: read it before passing on)",
+      "min_vram_mib": 2000,
+      "note": "Smallest and fastest.",
+      "preset": {
+        "ctx-size": 8192
+      },
+      "files": [
+        {
+          "file": "LFM3-1.7B-Q4_K_M.gguf",
+          "size": 1099627808,
+          "sha256": "3793e1e6e2266919d6e015287221b41100175a98eddaba92e111aed3b05c93c4",
+          "url": "https://huggingface.co/LiquidAI/LFM3-1.7B-GGUF/resolve/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-Q4_K_M.gguf"
+        }
+      ]
+    },
+    {
+      "name": "muse-glimmer-30b",
+      "licence": "Apache-2.0",
+      "min_vram_mib": 16000,
+      "note": "Strong agent model; wants a large GPU.",
+      "preset": {
+        "ctx-size": 32768,
+        "mmproj": "mmproj-Muse-Glimmer-1.5-30B-INT4.gguf"
+      },
+      "files": [
+        {
+          "file": "Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf",
+          "size": 15686273440,
+          "sha256": "ded20b3bb3e98b9872a53e6e4c59b4b2e4c77d793c9559ac5c534d415addeb91",
+          "url": "https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF/resolve/916bf4e6737f6e99751310a7d4c569f21da516aa/Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf"
+        },
+        {
+          "file": "mmproj-Muse-Glimmer-1.5-30B-INT4.gguf",
+          "size": 1664293760,
+          "sha256": "7b7ccaf0d05732d42c6c41add16616086cffdf426c7c55b9460db82429da2827",
+          "url": "https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF/resolve/916bf4e6737f6e99751310a7d4c569f21da516aa/mmproj-Muse-Glimmer-1.5-30B-INT4.gguf"
+        }
+      ]
+    },
+    {
+      "name": "qwen4-35b",
+      "licence": "Apache-2.0",
+      "min_vram_mib": 24000,
+      "note": "The big reasoner. 33 GB download; on an 8 GB GPU it also needs 32 GB of RAM.",
+      "preset": {
+        "ctx-size": 32768
+      },
+      "files": [
+        {
+          "file": "Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf",
+          "size": 10948032,
+          "sha256": "3541f3a49fa532033534566924d059f408365636fb0bb7e43743e3a1868e972c",
+          "url": "https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF/resolve/3491e7cd686ae33d406931faf76db98fc6cb9c06/Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf"
+        },
+        {
+          "file": "Qwen4-35B-A3B-Q4_K_M-00002-of-00003.gguf",
+          "size": 27989660224,
+          "sha256": "5adee87dac6970b651dae0221d822f8ffbe99f3dbd49b9f654c750ae091a0634",
+          "url": "https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF/resolve/3491e7cd686ae33d406931faf76db98fc6cb9c06/Qwen4-35B-A3B-Q4_K_M-00002-of-00003.gguf"
+        },
+        {
+          "file": "Qwen4-35B-A3B-Q4_K_M-00003-of-00003.gguf",
+          "size": 4897230240,
+          "sha256": "70d8ede707bb6c36bdd91c3d728b76378e61a991177cdcc7b65bee70dde5f5e7",
+          "url": "https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF/resolve/3491e7cd686ae33d406931faf76db98fc6cb9c06/Qwen4-35B-A3B-Q4_K_M-00003-of-00003.gguf"
+        }
+      ]
+    }
+  ]
+}

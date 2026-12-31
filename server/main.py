@@ -1,6 +1,8 @@
 import os, json, time
 from dotenv import load_dotenv
-load_dotenv()
+# a node (node/rabble_node.py) passes every setting itself: a developer's .env must not leak into it
+if not os.getenv("SCORE_NODE"):
+    load_dotenv()
 
 import logging
 from contextlib import asynccontextmanager

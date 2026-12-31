@@ -30,6 +30,7 @@ RaBbLE-sCoRE is the coordination engine of the RaBbLE Collective: Intent → dec
 | Path | What |
 |---|---|
 | `CONTEXT.md` | Current state, milestones, active work |
+| `node/` | A sCoRE node on your own computer: `python node/rabble_node.py setup`, then `start` (llama.cpp, Whisper, local voice; Windows via `install.ps1`) |
 | `agents/` | Agent identity definitions (score, memory, search, execution) |
 | `tasks/` | Pending/active/done/archive task queue |
 | `scripts/dispatch-watch.sh` | Task router and agent orchestrator |
