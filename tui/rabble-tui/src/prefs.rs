@@ -104,6 +104,11 @@ impl Settings {
     }
 }
 
+/// A model served by llama.cpp on this machine (orchestra/local_models.py).
+pub fn is_local(model: Option<&str>) -> bool {
+    model.is_some_and(|m| m.starts_with("local:"))
+}
+
 /// `/model` argument to a model value: a picker label, else whatever was typed (Claude Code
 /// rejects what it does not know). `Some(None)` is "clear the override".
 pub fn resolve_model(arg: &str, models: &[ModelRow]) -> Option<String> {

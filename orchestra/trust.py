@@ -122,6 +122,23 @@ def path_allowed(path: str, cwd: str) -> bool:
         return False
 
 
+# What a local session in `strict` may do without the hook below forcing a question: the model's own
+# to-do list, and the question and session-ending tools, none of which touch the machine
+UNGATED_TOOLS = {"TodoWrite", "TaskCreate", "TaskUpdate", "TaskList", "TaskGet", "AskUserQuestion", "mcp__rabble__end_session"}
+LOOKING_TOOLS = {"Read", "Grep", "Glob", "LS", "NotebookRead"}
+
+
+def local_must_ask(tool: str, tool_input: dict[str, Any], cwd: str) -> bool:
+    """True when a local model's call has to reach the Observer even though a settings allow rule
+    would let it through. Reading inside the working directory is left to the normal rules."""
+    if tool in UNGATED_TOOLS:
+        return False
+    if tool in LOOKING_TOOLS:
+        # no path given means the tool works on the working directory
+        return not path_allowed(tool_input.get("file_path") or tool_input.get("path") or cwd, cwd)
+    return True
+
+
 def auto_allow(profile: str, tool: str, tool_input: dict[str, Any], cwd: str) -> bool:
     """True when the profile approves this call without asking."""
     if profile == "strict" or tool.startswith("mcp__"):

@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from . import events as ev
+from . import local_models
 from . import trust
 from .entropy import Entropy
 
@@ -94,6 +95,13 @@ class ClaudeCodeBackend(_Queued):
         self._lead_model: str | None = None
         self._reported: tuple[float, int] | None = None
         self.client = None
+        # a local model: this process talks to llama-server, not Anthropic
+        self.local = local_models.is_local(model)
+        if self.local:
+            # every local session starts untrusted, whatever the saved settings say; /mode and
+            # /trust can loosen it for this session once it is running
+            self.permission_mode = "default"
+            self.trust_override = "strict"
         self.end_requested = False   # the session called end_session: the engine closes it once the turn is done
         self._pump: asyncio.Task | None = None
         self._side: set[asyncio.Task] = set()
@@ -122,7 +130,8 @@ class ClaudeCodeBackend(_Queued):
             self._carried = False
             reasons.append(self.entropy.handoff())
         if isinstance(event, ev.SessionStarted) and event.model:
-            self.model = event.model  # the real id, so "default" gets its family's baseline
+            # the real id, so "default" gets its family's baseline; a local one keeps its mark for restarts
+            self.model = local_models.PREFIX + event.model if self.local else event.model
             self.entropy.observe_model(event.model)
         elif isinstance(event, ev.Usage) and event.context_pct is not None:
             reason = self.entropy.context(event.context_pct)
@@ -143,7 +152,7 @@ class ClaudeCodeBackend(_Queued):
             reasons += self.entropy.model_used(event.model, self._lead_model)
             self._lead_model = event.model
             self.entropy.observe_model(event.model)
-            self.model = event.model
+            self.model = local_models.PREFIX + event.model if self.local else event.model
         elif isinstance(event, ev.Error):
             reason = self.entropy.request_failed()
         elif isinstance(event, ev.OrganStarted):
@@ -179,28 +188,51 @@ class ClaudeCodeBackend(_Queued):
         # an append to Claude Code's own prompt; replacing it drops its coding + safety guidance
         system_prompt["append"] = "\n\n".join(filter(None, (self.append, SELF_END_GUIDANCE)))
         mcp_servers = {**(self.engine.mcp_servers if self.engine else {}), "rabble": self._self_end_server()}
+        passthrough = {**(self.engine.sdk_kwargs() if self.engine else {}), "mcp_servers": mcp_servers}
+        if self.local:
+            passthrough["env"] = {**passthrough.get("env", {}), **local_models.session_env(self.model)}
+            passthrough.pop("fallback_model", None)   # a cloud fallback would send the conversation off this machine
+            # a short tool list: no plugins, no MCP servers from settings, only the core built-ins
+            passthrough.pop("plugins", None)
+            passthrough["mcp_servers"] = {"rabble": mcp_servers["rabble"]}
+            passthrough["strict_mcp_config"] = True
+            passthrough["tools"] = list(local_models.TOOLS)
+            passthrough["skills"] = []
         return ClaudeAgentOptions(
             system_prompt=system_prompt,
             setting_sources=["user", "project", "local"],
             include_partial_messages=True,
             forward_subagent_text=True,
             cwd=self.cwd,
-            model=self.model,
+            model=local_models.wire_name(self.model),
+            cli_path=local_models.claude_cli(),
             permission_mode=self.permission_mode,
             resume=self.resume,
             continue_conversation=self.continue_conversation,
             # the SDK runs asdict() on each entry, so it needs AgentDefinitions, not the CLI's --agents dicts
+            # no Crew on a local model: each organ would carry a full context of its own
             agents={k: AgentDefinition(**v) if isinstance(v, dict) else v for k, v in self.agents.items()}
-            if self.agents else None,
+            if self.agents and not self.local else None,
             max_buffer_size=MAX_BUFFER,
             can_use_tool=self.permissions.can_use_tool,
-            **{**(self.engine.sdk_kwargs() if self.engine else {}), "mcp_servers": mcp_servers},
-            hooks={"SubagentStart": [HookMatcher(hooks=[self._on_subagent_start])]},
+            **passthrough,
+            hooks={"SubagentStart": [HookMatcher(hooks=[self._on_subagent_start])],
+                   **({"PreToolUse": [HookMatcher(hooks=[self._on_local_tool])]} if self.local else {})},
         )
 
     async def _on_subagent_start(self, hook_input, tool_use_id, context):
         self._organ_by_agent[hook_input["agent_id"]] = hook_input.get("agent_type") or "agent"
         return {}
+
+    async def _on_local_tool(self, hook_input, tool_use_id, context):
+        """PreToolUse, local sessions only: while trust is `strict`, turn a call that an allow rule
+        would pass into a question (Claude Code then calls can_use_tool)."""
+        if self.trust_profile() != "strict":
+            return {}
+        if not trust.local_must_ask(hook_input["tool_name"], hook_input.get("tool_input") or {}, self.cwd):
+            return {}
+        return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "ask",
+                                       "permissionDecisionReason": "local model, untrusted session"}}
 
     async def start(self) -> None:
         from claude_agent_sdk import ClaudeSDKClient
@@ -210,8 +242,12 @@ class ClaudeCodeBackend(_Queued):
         self.client = ClaudeSDKClient(self.options())
         await self.client.connect()
         with contextlib.suppress(Exception):   # the model list is a courtesy; the picker has a fallback
-            if models := SdkMapper.models_event(await self.client.get_server_info()):
-                self.emit(models)
+            models = SdkMapper.models_event(await self.client.get_server_info())
+            rows = models.models if models else []
+            # the list request blocks, so it runs off the event loop that carries every session
+            rows += await asyncio.to_thread(local_models.picker_rows)
+            if rows:
+                self.emit(ev.Models(rows))
         self._pump = asyncio.create_task(self._run())
 
     async def _run(self) -> None:
@@ -254,7 +290,10 @@ class ClaudeCodeBackend(_Queued):
         return self.permissions.answer(ask_id, reply)
 
     async def set_model(self, model: str | None) -> None:
-        await self.client.set_model(model)
+        if local_models.is_local(model) != self.local:
+            # the server address is fixed when `claude` starts
+            raise ValueError("switching between cloud and local models takes a new session: /clear")
+        await self.client.set_model(local_models.wire_name(model))
         self.model = model
         self._report_entropy(self.entropy.switch_model(model))
 

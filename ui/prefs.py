@@ -17,7 +17,7 @@ MODELS = (
     ("opus", "opus"),
     ("sonnet", "sonnet"),
     ("haiku", "haiku"),
-    ("fable", "claude-fable-5-1"),
+    ("fable", "fable"),
 )
 
 

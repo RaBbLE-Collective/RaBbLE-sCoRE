@@ -168,6 +168,10 @@ pub struct App {
     pub connector: Option<Connector>,
     pub quit_reason: Option<String>,
     create_id: Option<String>,
+    /// The engine session runs a local model: its mode and trust are its own and are never saved.
+    session_local: bool,
+    local_mode: String,
+    local_trust: Option<String>,
     reconnecting: bool,
     reconnect_running: bool,
     /// The face (`None` without a palette that has the face's colours).
@@ -336,7 +340,7 @@ impl App {
             session: None, max_seq: 0, turn_open: false, queue: VecDeque::new(), shell_ctx: Vec::new(), todo_now: None, turn_t0: None, turn_no: 0, doing: None, engine_ok: true, cfg, out, asks: VecDeque::new(), seen_asks: HashSet::new(), last_ctrl_c: None, tr_rect: Rect::default(), last_width: 0,
             sdk_session: None, started: false, live: vec![], parking: None, park_pending: false, park_warned: false, park_blocked: false, seed: None,
             continue_once: false, entropy_trust: None, caps_line: String::new(), models: Vec::new(), focused: true,
-            post: None, connector: None, quit_reason: None, create_id: None, reconnecting: false, reconnect_running: false,
+            post: None, connector: None, quit_reason: None, create_id: None, session_local: false, local_mode: String::new(), local_trust: None, reconnecting: false, reconnect_running: false,
             face: None, streaming: false, busy: HashSet::new(), flash: None, local: false, gz: gaze::Steer::default(),
         }.with_face()
     }
@@ -523,21 +527,36 @@ impl App {
     }
 
     fn create(&mut self, resume: Option<String>, crew: bool) {
+        // a local session starts untrusted (the engine enforces it); the saved cloud settings stay as they are
+        self.session_local = prefs::is_local(self.settings.model.as_deref());
+        self.local_mode = "default".into();
+        self.local_trust = Some("strict".into());
         self.create_id = Some(self.out.request(
             &Up::CreateSession {
                 cwd: Some(self.cfg.cwd.clone()), resume, continue_last: None, model: self.settings.model.clone(),
-                mode: Some(self.settings.mode.clone()), crew: Some(crew), trust: self.settings.trust.clone(), provider: None,
+                mode: Some(self.mode().to_owned()), crew: Some(crew), trust: self.trust_setting(), provider: None,
             },
             "create",
         ));
+        self.sync_header();
+    }
+
+    /// The permission mode in force: a local session keeps its own, apart from the saved one.
+    fn mode(&self) -> &str {
+        if self.session_local { &self.local_mode } else { &self.settings.mode }
+    }
+
+    /// The trust profile that was set by hand (None = earned from entropy), local or saved.
+    fn trust_setting(&self) -> Option<String> {
+        if self.session_local { self.local_trust.clone() } else { self.settings.trust.clone() }
     }
 
     pub fn trust_profile(&self) -> String {
-        self.settings.trust.clone().or_else(|| self.entropy_trust.clone()).unwrap_or_default()
+        self.trust_setting().or_else(|| self.entropy_trust.clone()).unwrap_or_default()
     }
 
     fn sync_header(&mut self) {
-        self.header.mode = self.settings.mode.clone();
+        self.header.mode = self.mode().to_owned();
         self.header.crew = self.settings.crew;
         self.header.trust = self.trust_profile();
     }
@@ -851,10 +870,16 @@ impl App {
     fn apply_snapshot(&mut self, s: Snapshot) {
         self.turn_open = s.busy;
         if let Some(m) = s.model {
+            self.session_local = prefs::is_local(Some(&m));
             self.header.model = m;
         }
         if let Some(m) = s.mode.filter(|m| prefs::MODES.contains(&m.as_str())) {
-            self.settings.mode = m;
+            if self.session_local {
+                self.local_mode = m;
+                self.local_trust = s.trust.clone();
+            } else {
+                self.settings.mode = m;
+            }
         }
         if let Some(t) = s.trust {
             self.entropy_trust.get_or_insert(t);
@@ -1301,7 +1326,7 @@ impl App {
                     self.t.end_turn();
                 }
                 Action::CycleMode => {
-                    let i = prefs::MODES.iter().position(|m| *m == self.settings.mode).unwrap_or(0);
+                    let i = prefs::MODES.iter().position(|m| *m == self.mode()).unwrap_or(0);
                     self.set_mode(prefs::MODES[(i + 1) % prefs::MODES.len()]);
                 }
                 Action::CtrlC => {
@@ -1432,9 +1457,14 @@ impl App {
                 if !prefs::TRUST.contains(&a.as_str()) && a != "auto" {
                     return self.notice(&format!("trust is {}; usage: /trust {}|auto", self.trust_profile(), prefs::TRUST.join("|")), !a.is_empty());
                 }
-                self.settings.trust = (a != "auto").then(|| a.clone());
-                self.settings.save();
-                let p = self.settings.trust.clone();
+                let chosen = (a != "auto").then(|| a.clone());
+                if self.session_local {
+                    self.local_trust = chosen;
+                } else {
+                    self.settings.trust = chosen;
+                    self.settings.save();
+                }
+                let p = self.trust_setting();
                 self.to_session("trust", |s| Up::SetTrust { session: s, profile: p });
                 self.sync_header();
                 self.notice(&format!("trust {}{}", self.trust_profile(), if a == "auto" { " (from entropy)" } else { "" }), false);
@@ -1575,6 +1605,13 @@ impl App {
     }
 
     fn set_model(&mut self, model: Option<String>) {
+        // the server address is fixed when `claude` starts: cloud <-> local is saved for the next session
+        if prefs::is_local(model.as_deref()) != self.session_local {
+            self.settings.model = model.clone();
+            self.settings.save();
+            self.notice(&format!("model {} from the next session: /clear starts it", model.as_deref().unwrap_or("default")), false);
+            return;
+        }
         let m = model.clone();
         if !self.to_session("model", |s| Up::SetModel { session: s, model: m }) {
             return;
@@ -1591,8 +1628,12 @@ impl App {
         if !self.to_session("mode", |s| Up::SetPermissionMode { session: s, mode: m }) {
             return;
         }
-        self.settings.mode = mode.to_owned();
-        self.settings.save();
+        if self.session_local {
+            self.local_mode = mode.to_owned();
+        } else {
+            self.settings.mode = mode.to_owned();
+            self.settings.save();
+        }
         self.sync_header();
     }
 
@@ -1633,7 +1674,7 @@ impl App {
         format!(
             "model {} · {ent}crew {} · trust {}{} · mode {}{}",
             if self.header.model.is_empty() { "default" } else { &self.header.model }, if self.settings.crew { "on" } else { "off" },
-            if trust.is_empty() { "?" } else { &trust }, if self.settings.trust.is_some() { " (set)" } else { " (from entropy)" }, self.settings.mode, self.caps_line
+            if trust.is_empty() { "?" } else { &trust }, if self.trust_setting().is_some() { " (set)" } else { " (from entropy)" }, self.mode(), self.caps_line
         )
     }
 
@@ -1826,6 +1867,28 @@ mod tests {
     }
     fn ask(id: &str) -> String {
         format!(r#"{{"type":"PermissionAsk","id":"{id}","organ":"rabble","tool":"Bash","input":{{"command":"ls"}}}}"#)
+    }
+
+    #[test]
+    fn a_local_session_starts_untrusted_and_leaves_the_saved_settings_alone() {
+        let (mut a, rx) = app_with(Start::New { resume: None });
+        a.settings.model = Some("local:qwen4-35b".into());
+        a.settings.mode = "auto".into();
+        a.settings.trust = Some("trusted".into());
+        feed(&mut a, r#"{"type":"hello","version":1,"engine":"e","user":"u","features":[]}"#);
+        let s = sent(&rx);
+        assert_eq!((s[0]["mode"].as_str(), s[0]["trust"].as_str()), (Some("default"), Some("strict")));
+        assert_eq!((a.header.mode.as_str(), a.header.trust.as_str()), ("default", "strict"));
+        a.session = Some("s1".into());
+        say(&mut a, "/trust standard");
+        say(&mut a, "/mode plan");
+        assert_eq!((a.header.mode.as_str(), a.header.trust.as_str()), ("plan", "standard"));
+        assert_eq!((a.settings.mode.as_str(), a.settings.trust.as_deref()), ("auto", Some("trusted")));
+        // back to a cloud model: saved for the next session, nothing sent to this one
+        sent(&rx);
+        say(&mut a, "/model opus");
+        assert!(sent(&rx).is_empty());
+        assert_eq!(a.settings.model.as_deref(), Some("opus"));
     }
 
     #[test]

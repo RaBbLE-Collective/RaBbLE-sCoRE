@@ -218,6 +218,9 @@ class Session:
         self.model = self.params.get("model")
         self.mode = self.params.get("mode")
         self.trust = self.params.get("trust")
+        if getattr(self.backend, "local", False):   # a local session overrides what was asked for
+            self.mode = self.backend.permission_mode
+            self.trust = self.backend.trust_override
 
     def role(self, p: Principal) -> str | None:
         return "owner" if p == self.owner else self.acl.get(p.id)
