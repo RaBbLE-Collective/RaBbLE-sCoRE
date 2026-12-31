@@ -53,6 +53,7 @@ def upstream() -> str:
 
 
 def enabled() -> bool:
+    """True when this server asks an upstream sCoRE about device keys."""
     return bool(upstream())
 
 
@@ -71,10 +72,12 @@ def _timeout_s() -> float:
 
 
 def _digest(key: str) -> str:
+    """sha256 of a key in hex: what the cache holds, never the key."""
     return hashlib.sha256(key.encode()).hexdigest()
 
 
 def _cache_path() -> Path:
+    """The file the accepted answers are kept in, under DATA_DIR."""
     return Path(os.getenv("DATA_DIR", "data")) / "upstream_auth_cache.json"
 
 

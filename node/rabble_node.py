@@ -275,6 +275,7 @@ def start(model_name: str | None) -> None:
     running = []
 
     def stop_requested(signum, frame):
+        """Turn a stop signal into the same clean shutdown as Ctrl-C."""
         raise KeyboardInterrupt
 
     # a service manager, or a script, stops us with SIGTERM: the services must go down with us
