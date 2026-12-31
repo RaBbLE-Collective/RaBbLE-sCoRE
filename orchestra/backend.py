@@ -239,6 +239,8 @@ class ClaudeCodeBackend(_Queued):
 
         from .sdk_map import SdkMapper
         self.mapper = SdkMapper(resumed=bool(self.resume or self.continue_conversation))
+        if self.local:   # it blocks while the server comes up, so off the event loop
+            await asyncio.to_thread(local_models.ensure_server)
         self.client = ClaudeSDKClient(self.options())
         await self.client.connect()
         with contextlib.suppress(Exception):   # the model list is a courtesy; the picker has a fallback

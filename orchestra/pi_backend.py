@@ -1,0 +1,340 @@
+"""A local model driven by `pi` (MIT, github.com/earendil-works/pi) instead of Claude Code.
+
+`pi` is a small agent loop with a short prompt, which small local models follow far better than
+Claude Code's (S390 benchmarks: RaBbLE-Grimoire/RaBbLE-sCoRE/benchmarks/S390). This backend runs
+`pi --mode rpc` as a child, speaks its JSON lines on stdin and stdout, and turns them into the same
+engine events the Claude backend emits, so the terminal does not know the difference.
+
+Untrusted by default, as every local session is: no shell, and `pi_gate/rabble_gate.ts` sends each
+tool call here before it runs. Not supported yet: resume, Crew, MCP.
+
+Env:
+  RABBLE_PI              path of the `pi` program (default: PATH, then the user install)
+  RABBLE_LOCAL_HARNESS   `claude` keeps local models on Claude Code; default `pi` when pi is found
+"""
+
+import asyncio
+import contextlib
+import json
+import os
+import shutil
+import uuid
+from pathlib import Path
+from typing import Any
+
+from . import events as ev
+from . import local_models
+from . import narrate
+from . import trust
+from .backend import _Queued
+from .entropy import Entropy
+
+GATE = Path(__file__).resolve().parent / "pi_gate" / "rabble_gate.ts"
+GATE_READY = "rabble-gate-ready"
+# tokens: the context each local preset is served with is at least this (llama-models.ini)
+CONTEXT_TOKENS = 32768
+REPLY_TOKENS = 4096
+# preset names that can read pictures: the vision builds carry one of these
+SEES_IMAGES = ("-vl", "muse")
+# seconds for pi to start and for the gate to report
+START_TIMEOUT_S = 30
+# bytes: one JSON line can carry a whole tool result
+LINE_LIMIT = 64 * 1024 * 1024
+TOOLS = "read,grep,find,ls,edit,write"
+# pi's tool names as the face and the trust rules know them (Claude Code's names)
+NAMES = {"read": "Read", "grep": "Grep", "find": "Glob", "ls": "Glob", "edit": "Edit", "write": "Write"}
+EDITS = {"Edit", "Write"}
+
+
+def pi_program() -> str | None:
+    override = os.environ.get("RABBLE_PI")
+    if override:
+        return override
+    on_path = shutil.which("pi")
+    if on_path:
+        return on_path
+    user_install = Path.home() / ".local" / "share" / "RaBbLE" / "pi" / "node_modules" / ".bin" / "pi"
+    return str(user_install) if user_install.is_file() else None
+
+
+def serves(model: str | None) -> bool:
+    """True when a session for this model should be a pi session."""
+    if not local_models.is_local(model) or os.environ.get("RABBLE_LOCAL_HARNESS") == "claude":
+        return False
+    return pi_program() is not None
+
+
+def claude_shape(tool: str, tool_input: dict[str, Any]) -> tuple[str, dict[str, Any]]:
+    """pi's call under the names the rest of the engine reads: `path` becomes `file_path`."""
+    shaped = dict(tool_input)
+    name = NAMES.get(tool, tool)
+    if name in ("Read", "Edit", "Write") and "path" in shaped:
+        shaped["file_path"] = shaped.pop("path")
+    return name, shaped
+
+
+def inside(path: str, cwd: str) -> bool:
+    """Whether a tool path stays in the working folder, symlinks followed."""
+    # pi expands `~` and strips a leading `@` itself, after this check, so neither counts as inside
+    if path.startswith(("~", "@")):
+        return False
+    root = Path(cwd).resolve()
+    return (root / path).resolve().is_relative_to(root)
+
+
+class _Asks:
+    """Questions waiting on the Observer; the server reads `pending` to replay them to a new face."""
+
+    def __init__(self):
+        self.waiting: dict[str, asyncio.Future] = {}
+
+    @property
+    def pending(self) -> list[str]:
+        return list(self.waiting)
+
+
+class PiBackend(_Queued):
+    def __init__(self, cwd: str | Path, *, model: str, permission_mode: str | None = None,
+                 trust_override: str | None = None, entropy: Entropy | None = None):
+        super().__init__()
+        self.cwd = str(cwd)
+        self.model = model
+        self.local = True
+        # as ClaudeCodeBackend does: every local session starts untrusted, whatever was saved;
+        # /mode and /trust can loosen it once it is running
+        self.permission_mode = "default"
+        self.trust_override = "strict"
+        self.entropy = entropy or Entropy(model)
+        self.end_requested = False
+        self.permissions = _Asks()
+        self.session_id = "pi-" + uuid.uuid4().hex[:12]
+        self._process: asyncio.subprocess.Process | None = None
+        self._pump: asyncio.Task | None = None
+        self._ready = asyncio.Event()
+        self._busy = False
+        self._thinking = False
+        self._allowed_tools: set[str] = set()   # "allow for session", inside the folder only
+        self._side: set[asyncio.Task] = set()
+
+    # ── start and stop ──────────────────────────────────────────────────────
+    def _write_config(self) -> Path:
+        """pi's model list, kept in our own folder so the user's ~/.pi is never touched."""
+        state = os.environ.get("XDG_STATE_HOME") or str(Path.home() / ".local" / "state")
+        folder = Path(state) / "RaBbLE" / "pi-agent"
+        folder.mkdir(parents=True, exist_ok=True)
+        names = local_models.served_names() or local_models.preset_names()
+        entries = [{"id": name, "name": name, "contextWindow": CONTEXT_TOKENS, "maxTokens": REPLY_TOKENS,
+                    "input": ["text", "image"] if any(mark in name for mark in SEES_IMAGES) else ["text"]}
+                   for name in names]
+        provider = {"baseUrl": local_models.server_url() + "/v1", "api": "openai-completions", "apiKey": "none",
+                    "compat": {"supportsDeveloperRole": False}, "models": entries}
+        (folder / "models.json").write_text(json.dumps({"providers": {"local": provider}}, indent=1))
+        return folder
+
+    def command(self) -> list[str]:
+        return [pi_program(), "--mode", "rpc", "--no-session", "--provider", "local",
+                "--model", local_models.wire_name(self.model), "--tools", TOOLS,
+                "--no-extensions", "-e", str(GATE), "--no-skills", "--no-context-files", "--no-prompt-templates"]
+
+    async def start(self) -> None:
+        await asyncio.to_thread(local_models.ensure_server)
+        folder = await asyncio.to_thread(self._write_config)
+        env = dict(os.environ, PI_CODING_AGENT_DIR=str(folder), PI_OFFLINE="1")   # no version or catalogue calls
+        self._process = await asyncio.create_subprocess_exec(
+            *self.command(), cwd=self.cwd, env=env, limit=LINE_LIMIT, stdin=asyncio.subprocess.PIPE,
+            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
+        self._pump = asyncio.create_task(self._run())
+        try:
+            await asyncio.wait_for(self._ready.wait(), START_TIMEOUT_S)
+        except TimeoutError:
+            await self.close()
+            raise RuntimeError("pi did not load the permission gate, so the session was not started") from None
+        self._announce()
+
+    def _announce(self) -> None:
+        name = local_models.wire_name(self.model)
+        rows = local_models.picker_rows()
+        rows += [{"value": alias, "label": alias, "family": alias, "version": None, "latest": True}
+                 for alias in ("opus", "sonnet", "haiku")]
+        self.emit(ev.Models(rows))
+        self.emit(ev.Capabilities(slash_commands=[], skills=[], mcp=[], plugins=[], problems=[]))
+        self.entropy.observe_model(name)
+        self.emit(ev.SessionStarted(self.session_id, name, self.cwd))
+        self.emit(ev.ModelUsed(name))
+        self._report_entropy()
+
+    def _report_entropy(self) -> None:
+        entropy = self.entropy
+        self.emit(ev.EntropyChanged(entropy.score, entropy.band, entropy.trust, "", entropy.capability(),
+                                    entropy.capabilities(), entropy.local, entropy.base_capability, entropy.stability))
+
+    async def close(self) -> None:
+        self._deny_all()
+        process = self._process
+        if process and process.returncode is None:
+            process.terminate()
+            with contextlib.suppress(TimeoutError):
+                await asyncio.wait_for(process.wait(), 5)
+            if process.returncode is None:
+                process.kill()
+        if self._pump:
+            with contextlib.suppress(asyncio.CancelledError, Exception):
+                await self._pump
+        self._finish()
+
+    # ── the face's calls ────────────────────────────────────────────────────
+    async def _tell(self, record: dict[str, Any]) -> None:
+        if not self._process or self._process.returncode is not None:
+            raise RuntimeError("the pi session has ended")
+        self._process.stdin.write((json.dumps(record) + "\n").encode())
+        await self._process.stdin.drain()
+
+    async def send(self, text: str) -> None:
+        record: dict[str, Any] = {"type": "prompt", "message": text}
+        if self._busy:   # said while it is working: delivered after the current step
+            record["streamingBehavior"] = "steer"
+        self._busy = True
+        await self._tell(record)
+
+    async def interrupt(self) -> None:
+        self._deny_all()
+        await self._tell({"type": "clear_queue"})
+        await self._tell({"type": "abort"})
+
+    def answer(self, ask_id: str, reply: ev.PermissionReply) -> bool:
+        future = self.permissions.waiting.get(ask_id)
+        if future is None or future.done():
+            return False
+        future.set_result(reply)
+        return True
+
+    async def set_model(self, model: str | None) -> None:
+        if not local_models.is_local(model):
+            raise ValueError("switching between cloud and local models takes a new session: /clear")
+        await self._tell({"type": "set_model", "provider": "local", "modelId": local_models.wire_name(model)})
+        self.model = model
+
+    async def set_permission_mode(self, mode: str) -> None:
+        self.permission_mode = mode
+
+    def set_trust(self, profile: str | None) -> None:
+        self.trust_override = profile
+
+    async def stop_task(self, task_id: str) -> None:
+        """pi has no background tasks."""
+
+    def trust_profile(self) -> str:
+        return self.trust_override if self.trust_override in trust.PROFILES else self.entropy.trust
+
+    # ── permissions ─────────────────────────────────────────────────────────
+    def passes(self, tool: str, tool_input: dict[str, Any]) -> bool:
+        """Whether a call runs without asking. Looking inside the folder does; an edit does only
+        once the Observer has loosened both trust and mode, or allowed that tool for the session.
+        Nothing outside the folder ever passes."""
+        path = str(tool_input.get("file_path") or tool_input.get("path") or ".")
+        if not inside(path, self.cwd):
+            return False
+        # a search pattern can climb out of the folder even when the path does not
+        patterns = [str(tool_input.get("glob") or "")]
+        if tool == "Glob":
+            patterns.append(str(tool_input.get("pattern") or ""))
+        if any(".." in pattern or pattern.startswith("/") for pattern in patterns):
+            return False
+        if tool not in EDITS:
+            absolute = str((Path(self.cwd) / path).resolve())   # the trust rules get a full path
+            looked_at = dict(tool_input, file_path=absolute, path=absolute)
+            return not trust.local_must_ask(tool, looked_at, self.cwd) and not trust.SENSITIVE_PATH.search(absolute)
+        if tool in self._allowed_tools:
+            return True
+        return self.trust_profile() != "strict" and self.permission_mode in ("acceptEdits", "bypassPermissions")
+
+    async def _decide(self, request_id: str, call: dict[str, Any]) -> None:
+        tool, tool_input = claude_shape(call["tool"], call.get("input") or {})
+        if self.passes(tool, tool_input):
+            await self._tell({"type": "extension_ui_response", "id": request_id, "confirmed": True})
+            return
+        ask_id = str(call.get("id") or request_id)
+        future = asyncio.get_running_loop().create_future()
+        self.permissions.waiting[ask_id] = future
+        self.emit(ev.PermissionAsk(ask_id, ev.LEAD, tool, tool_input, description="local model, untrusted session"))
+        self.emit(ev.Narration(ev.LEAD, narrate.permission(tool)))
+        try:
+            reply: ev.PermissionReply = await future
+        finally:
+            self.permissions.waiting.pop(ask_id, None)
+        approved = reply.decision != "deny"
+        if reply.decision == "allow_session":
+            self._allowed_tools.add(tool)
+        with contextlib.suppress(RuntimeError, ConnectionError):
+            await self._tell({"type": "extension_ui_response", "id": request_id, "confirmed": approved})
+
+    def _deny_all(self) -> None:
+        for future in list(self.permissions.waiting.values()):
+            if not future.done():
+                future.set_result(ev.PermissionReply("deny", "Interrupted."))
+
+    # ── what pi says ────────────────────────────────────────────────────────
+    async def _run(self) -> None:
+        try:
+            while line := await self._process.stdout.readline():
+                try:
+                    record = json.loads(line)
+                except ValueError:
+                    continue
+                self._handle(record)
+        finally:
+            if self._busy:
+                self.emit(ev.Error("the pi process ended during a turn"))
+                self.emit(ev.TurnDone("error"))
+                self._busy = False
+            self._finish()
+
+    def _handle(self, record: dict[str, Any]) -> None:
+        kind = record.get("type")
+        if kind == "extension_ui_request":
+            if record.get("method") == "notify" and record.get("message") == GATE_READY:
+                self._ready.set()
+            elif record.get("method") == "confirm":
+                try:
+                    call = json.loads(record.get("title") or "")
+                except ValueError:
+                    call = {"tool": "unknown"}
+                task = asyncio.create_task(self._decide(record["id"], call))
+                self._side.add(task)
+                task.add_done_callback(self._side.discard)
+        elif kind == "message_update":
+            event = record.get("assistantMessageEvent") or {}
+            if event.get("type") == "text_delta":
+                self.emit(ev.TextDelta(ev.LEAD, event.get("delta", "")))
+            elif event.get("type") == "thinking_delta":
+                if not self._thinking:
+                    self._thinking = True
+                    self.emit(ev.Thinking(ev.LEAD))
+                self.emit(ev.ThinkingText(ev.LEAD, event.get("delta", "")))
+        elif kind == "message_end":
+            self._message_done(record.get("message") or {})
+        elif kind == "tool_execution_start":
+            tool, tool_input = claude_shape(record.get("toolName", ""), record.get("args") or {})
+            call_id = record.get("toolCallId", "")
+            self.emit(ev.ToolCall(ev.LEAD, call_id, tool, tool_input))
+            self.emit(ev.Narration(ev.LEAD, narrate.tool(tool, tool_input), call_id))
+        elif kind == "tool_execution_end":
+            parts = (record.get("result") or {}).get("content") or []
+            text = " ".join(part.get("text", "") for part in parts if part.get("type") == "text")
+            self.emit(ev.ToolResult(ev.LEAD, record.get("toolCallId", ""), not record.get("isError"), narrate.clip(text, 200)))
+        elif kind == "agent_settled":
+            self._busy = False
+            self.emit(ev.TurnDone("aborted" if record.get("aborted") else "end_turn"))
+
+    def _message_done(self, message: dict[str, Any]) -> None:
+        if message.get("role") != "assistant":
+            return
+        self._thinking = False
+        text = "".join(part.get("text", "") for part in message.get("content", []) if part.get("type") == "text")
+        if text:
+            self.emit(ev.TextBlock(ev.LEAD, text))
+        if message.get("stopReason") == "error":
+            self.emit(ev.Error(str(message.get("errorMessage") or "the local model reported an error")))
+        tokens = (message.get("usage") or {}).get("totalTokens")
+        if tokens:
+            self.emit(ev.Usage(tokens, context_pct=round(100 * tokens / CONTEXT_TOKENS, 1)))

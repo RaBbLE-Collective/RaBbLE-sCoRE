@@ -37,9 +37,28 @@ def test_crossing_between_cloud_and_local_needs_a_new_session(tmp_path):
         asyncio.run(backend.set_model("local:qwen"))
 
 
-def test_no_server_means_no_local_rows(monkeypatch):
+def test_an_outside_server_that_is_down_is_neither_listed_nor_started(monkeypatch):
     monkeypatch.setenv("RABBLE_LOCAL_LLM_URL", "http://127.0.0.1:1")
     assert lm.picker_rows() == []
+    with pytest.raises(RuntimeError, match="no local model server"):
+        lm.ensure_server()
+
+
+def test_models_are_listed_from_the_preset_before_the_server_runs(monkeypatch, tmp_path):
+    preset = tmp_path / "config" / "RaBbLE" / "llama-models.ini"
+    preset.parent.mkdir(parents=True)
+    preset.write_text("; comment\n[*]\njinja = on\n[small]\nmodel = a.gguf\n")
+    script = tmp_path / "spells" / "llama-router.sh"
+    script.parent.mkdir()
+    script.write_text("#!/bin/sh\nexit 1\n")
+    script.chmod(0o755)
+    monkeypatch.delenv("RABBLE_LOCAL_LLM_URL", raising=False)
+    monkeypatch.setattr(lm, "DEFAULT_URL", "http://127.0.0.1:1")
+    monkeypatch.setenv("RABBLE_LLAMA_ROUTER", str(script))
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
+    assert [row["value"] for row in lm.picker_rows()] == ["local:small"]
+    with pytest.raises(RuntimeError, match="did not start"):
+        lm.ensure_server()
 
 
 def test_a_local_session_starts_untrusted_whatever_was_saved(tmp_path):

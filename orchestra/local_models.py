@@ -7,14 +7,23 @@ Code drives it unchanged once ANTHROPIC_BASE_URL points at it. That address is r
 `claude` process starts, so moving between cloud and local needs a new session (`/clear`); moving
 between two local presets does not (the router loads the other model).
 
+The server is RaBbLE-OS's `spells/llama-router.sh`. The engine starts it when a local session opens
+and it is not already answering, and leaves it running for later sessions: an idle model is
+unloaded by the server itself, so what stays behind holds no GPU memory.
+
 Env:
   RABBLE_CLAUDE_CLI    path of the `claude` binary to drive (default: the installed one)
-  RABBLE_LOCAL_LLM_URL llama-server origin (default http://127.0.0.1:8080)
+  RABBLE_LOCAL_LLM_URL llama-server origin (default http://127.0.0.1:8080). Set it, and the
+                       engine only connects: it never starts a server of its own
+  RABBLE_LLAMA_ROUTER  path of llama-router.sh (default: RaBbLE-OS beside this repo)
 """
 
+import configparser
 import json
 import os
 import shutil
+import subprocess
+import time
 import urllib.request
 from pathlib import Path
 
@@ -25,6 +34,9 @@ DEFAULT_URL = "http://127.0.0.1:8080"
 TOOLS = ["Bash", "Read", "Edit", "Write", "Glob", "Grep", "TodoWrite", "AskUserQuestion"]
 # seconds to wait for the model list: the server is on loopback, and a session must not stall on it
 LIST_TIMEOUT_S = 0.5
+# seconds a server started here may take to answer (it lists models before loading any)
+START_TIMEOUT_S = 30
+START_POLL_S = 0.25
 
 
 def claude_cli() -> str | None:
@@ -75,14 +87,74 @@ def session_env(model: str) -> dict[str, str]:
     }
 
 
-def picker_rows() -> list[dict]:
-    """`/model` rows for what the local server offers now; empty when it is not running."""
+def router_script() -> Path | None:
+    """The script that serves the local models, or None when this machine does not have it."""
+    override = os.environ.get("RABBLE_LLAMA_ROUTER")
+    # parents[2] is the Collective root: <root>/RaBbLE-sCoRE/orchestra/local_models.py
+    script = Path(override) if override else Path(__file__).resolve().parents[2] / "RaBbLE-OS" / "spells" / "llama-router.sh"
+    return script if script.is_file() else None
+
+
+def preset_names() -> list[str]:
+    """Model names in the router's preset file, for listing them before the server is running."""
+    script = router_script()
+    if script is None:
+        return []
+    preset = configparser.ConfigParser(comment_prefixes=(";", "#"), interpolation=None)
+    try:
+        preset.read(script.resolve().parent.parent / "config" / "RaBbLE" / "llama-models.ini")
+    except configparser.Error:
+        return []
+    # "*" holds the settings every model shares, so it is not a model
+    return [name for name in preset.sections() if name != "*"]
+
+
+def served_names() -> list[str] | None:
+    """Model names the server offers now; None when nothing answers."""
     try:
         with urllib.request.urlopen(f"{server_url()}/v1/models", timeout=LIST_TIMEOUT_S) as reply:
-            listed = json.load(reply)["data"]
-        names = [str(entry["id"]) for entry in listed]
+            return [str(entry["id"]) for entry in json.load(reply)["data"]]
     except (OSError, ValueError, KeyError, TypeError):
-        return []
+        return None
+
+
+def log_path() -> Path:
+    state = os.environ.get("XDG_STATE_HOME") or str(Path.home() / ".local" / "state")
+    return Path(state) / "RaBbLE" / "llama-router.log"
+
+
+def ensure_server() -> None:
+    """Start the local model server unless one is answering, and wait for it.
+    Blocks up to START_TIMEOUT_S, so call it off the event loop. Raises RuntimeError saying why."""
+    if served_names() is not None:
+        return
+    if os.environ.get("RABBLE_LOCAL_LLM_URL"):
+        raise RuntimeError(f"no local model server answers at {server_url()}")
+    script = router_script()
+    if script is None:
+        raise RuntimeError("llama-router.sh not found: set RABBLE_LLAMA_ROUTER to its path")
+    log = log_path()
+    log.parent.mkdir(parents=True, exist_ok=True)
+    with log.open("ab") as sink:
+        # its own process group, so ending this session or pressing Ctrl-C leaves it serving others
+        server = subprocess.Popen([str(script)], stdin=subprocess.DEVNULL, stdout=sink,
+                                  stderr=subprocess.STDOUT, start_new_session=True)
+    deadline = time.monotonic() + START_TIMEOUT_S
+    while time.monotonic() < deadline:
+        if served_names() is not None:
+            return
+        if server.poll() is not None:
+            break
+        time.sleep(START_POLL_S)
+    raise RuntimeError(f"the local model server did not start: see {log}")
+
+
+def picker_rows() -> list[dict]:
+    """`/model` rows for the local models: what the server offers, else what it would be started with."""
+    names = served_names()
+    if names is None:
+        # an outside server that is down cannot be started from here, so offer nothing
+        names = [] if os.environ.get("RABBLE_LOCAL_LLM_URL") else preset_names()
     rows = []
     for name in names:
         # `latest` keeps the row on the picker's first screen

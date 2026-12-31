@@ -745,6 +745,7 @@ def replay_factory(path: str, delay: float = 0.0) -> BackendFactory:
 
 def claude_factory() -> BackendFactory:
     """Real sessions: ClaudeCodeBackend with the Crew, trust and engine config, as `rabble` builds them."""
+    from . import pi_backend
     from .backend import ClaudeCodeBackend
     from .config import EngineConfig
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "crew"))
@@ -761,6 +762,8 @@ def claude_factory() -> BackendFactory:
             agents = build_agents(personas) if crew else None
         except Exception as e:
             sys.stderr.write(f"orchestra.serve: no lead persona ({e}); starting plain\n")
+        if pi_backend.serves(p.get("model")):   # a local model runs on pi's short loop, not Claude Code's
+            return pi_backend.PiBackend(cwd, model=p["model"])
         return ClaudeCodeBackend(cwd, append=lead, agents=agents, model=p.get("model"), permission_mode=p.get("mode"),
                                  resume=p.get("resume"), continue_conversation=p.get("continue") is True,
                                  trust_override=p.get("trust"),
