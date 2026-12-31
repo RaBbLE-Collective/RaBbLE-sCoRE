@@ -1,14 +1,17 @@
 """/api/v1/devices: a signed-in member mints, lists and revokes device keys for their Pockets. Rules: devices.py."""
 
+import hmac
 import logging
+import os
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel, Field
 
 import audit
 import auth
 import devices
 import rate_limit
+import upstream_auth
 from auth_routes import _require_durable
 
 logger = logging.getLogger("rabble.devices")
@@ -17,6 +20,32 @@ router = APIRouter(prefix="/api/v1/devices")
 
 class DeviceRequest(BaseModel):
     label: str = Field(min_length=1, max_length=40)
+
+
+class VerifyRequest(BaseModel):
+    key: str = Field(min_length=1, max_length=200)
+
+
+VERIFY_WINDOW_S = 60          # seconds
+VERIFY_MAX_PER_WINDOW = 600   # calls per window across every caller: a local node asks once per cache miss
+
+
+@router.post("/verify")
+async def verify_device_key(body: VerifyRequest, authorization: str = Header(default="")):
+    """A local sCoRE node asks: whose device key is this? (upstream_auth.py is the asking side.)
+
+    Answers {id, name, handle, tier, device_id} for a live device key, 404 for any other key. The caller
+    proves itself with SCORE_VERIFY_SECRET (at least 32 chars; unset or shorter = the endpoint refuses
+    everyone, 403). Only device keys (rbdv_) are answered; this never confirms an account key or a password."""
+    secret = os.getenv("SCORE_VERIFY_SECRET", "").strip()
+    presented = authorization[7:].strip() if authorization.lower().startswith("bearer ") else ""
+    if len(secret) < upstream_auth.MIN_SECRET or not hmac.compare_digest(presented.encode(), secret.encode()):
+        raise HTTPException(403, "verify refused")
+    rate_limit.apply_limit("device-verify", VERIFY_WINDOW_S, VERIFY_MAX_PER_WINDOW, "device verify")
+    owner = devices.resolve_local(body.key.strip())
+    if not owner:
+        raise HTTPException(404, "not a valid device key")
+    return owner
 
 
 async def _owner(user: dict = Depends(auth.require_member)) -> dict:

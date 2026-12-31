@@ -204,7 +204,10 @@ def refusal(user, kind: str, amount: float = 0.0) -> tuple[str, int] | None:
 
 def check(user, kind: str = "turn", amount: float = 0.0) -> None:
     """Raise HTTP 429 (with a plain reason and Retry-After) when the account is over a limit for this kind of
-    call. A database failure lets the call through (and is logged): metering is not a security boundary."""
+    call. A database failure lets the call through (and is logged): metering is not a security boundary.
+    USAGE_LIMITS=off (a local inference node on the owner's own hardware) never refuses; usage is still recorded."""
+    if os.getenv("USAGE_LIMITS", "").strip().lower() == "off":
+        return
     try:
         hit = refusal(user, kind, amount)
     except Exception as exc:

@@ -21,6 +21,7 @@ import time
 from datetime import datetime, timezone
 
 import db
+import upstream_auth
 import users as user_store
 
 PREFIX = "rbdv_"
@@ -120,8 +121,22 @@ def revoke(user_id: str, device_id: str) -> bool:
 
 
 def resolve(key: str) -> dict | None:
-    """A device key to its owner: {id, name, handle, tier, device_id}, or None (not a device key, revoked,
-    owner gone, owner a guest). The tier is capped at pro: a device never carries admin."""
+    """A device key to its owner: {id, name, handle, tier, device_id}, or None.
+
+    A local inference node (SCORE_AUTH_UPSTREAM set) has no accounts and asks the public sCoRE instead,
+    through a cache (upstream_auth.py); every other instance looks the key up in its own database.
+    Blocking either way: the upstream call can wait on the network."""
+    if not key.startswith(PREFIX):
+        return None
+    if upstream_auth.enabled():
+        return upstream_auth.resolve(key)
+    return resolve_local(key)
+
+
+def resolve_local(key: str) -> dict | None:
+    """The database lookup behind resolve(), and behind the public /devices/verify endpoint a local node
+    calls. None for a key that is not a device key, was revoked, or whose owner is gone or a guest.
+    The tier is capped at pro: a device never carries admin."""
     if not key.startswith(PREFIX):
         return None
     dev = db.query_one("SELECT id, user_id, revoked FROM devices WHERE key_hash = ?", (_hash(key),))

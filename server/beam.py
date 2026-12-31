@@ -20,14 +20,20 @@ and capture is metered per account (usage.py): over a limit the device gets
 error "USAGE LIMIT REACHED" before the model is called.
 
 Env:
-  GROQ_API_KEY         speech-to-text, text-to-speech and the default chain
+  GROQ_API_KEY         speech-to-text, text-to-speech and the default chain (not needed when
+                       BEAM_STT_URL, BEAM_TTS_URL and BEAM_LLM_CHAIN all point at local servers)
   BEAM_DEVICE_TOKEN    the shared token (only honoured with BEAM_ALLOW_GUEST_POCKETS=true)
   BEAM_ALLOW_GUEST_POCKETS  true: accept BEAM_DEVICE_TOKEN and guest-tier keys (testing only, default false)
   BEAM_ALLOW_GUEST     true: no token needed (local dev only)
   BEAM_LLM_CHAIN       provider:model,... (default Groq gpt-oss-20b, then gpt-oss-120b)
                        a linked, healthy laptop node (server/node.py) is tried first per turn
-  BEAM_STT_MODEL       default whisper-large-v3-turbo
-  BEAM_TTS_MODEL       default canopylabs/orpheus-v1-english
+  BEAM_STT_URL         base URL of an OpenAI-compatible speech-to-text server, e.g. http://127.0.0.1:8001/v1
+                       (default Groq). Local mode: faster-whisper-server / speaches.
+  BEAM_STT_KEY         bearer key for BEAM_STT_URL (optional for a local server)
+  BEAM_STT_MODEL       default whisper-large-v3-turbo (Groq); a local server names its own, e.g. Systran/faster-whisper-small.en
+  BEAM_TTS_URL         base URL of an OpenAI-compatible text-to-speech server (default Groq). Must answer 16-bit PCM WAV.
+  BEAM_TTS_KEY         bearer key for BEAM_TTS_URL (optional for a local server)
+  BEAM_TTS_MODEL       default canopylabs/orpheus-v1-english (Groq); a local server names its own
   BEAM_TTS_VOICE       the voice when the device doesn't pick one (default daniel)
   BEAM_TTS_VOICES      the voices a device may pick per turn (default daniel,austin,troy)
   BEAM_NODE_DEADLINE_S seconds to wait for a linked laptop node before falling back (default 25)
@@ -81,6 +87,10 @@ SHAPE_TIMEOUT_S = 20                         # past this a capture goes out unsh
 KEEP_NOTES, KEEP_NOTES_S = 20, 24 * 3600
 
 GROQ = "https://api.groq.com/openai/v1"
+STT_URL = os.getenv("BEAM_STT_URL", "").strip().rstrip("/") or GROQ     # where speech-to-text goes
+TTS_URL = os.getenv("BEAM_TTS_URL", "").strip().rstrip("/") or GROQ     # where text-to-speech goes
+STT_PROVIDER = "groq" if STT_URL == GROQ else "local"                   # the label usage rows carry
+TTS_PROVIDER = "groq" if TTS_URL == GROQ else "local"
 STT_MODEL = os.getenv("BEAM_STT_MODEL", "whisper-large-v3-turbo")
 TTS_MODEL = os.getenv("BEAM_TTS_MODEL", "canopylabs/orpheus-v1-english")
 TTS_VOICE = os.getenv("BEAM_TTS_VOICE", "daniel")
@@ -226,28 +236,34 @@ def _to_pcm16k(wav_bytes: bytes) -> bytes:
     return out.tobytes()
 
 
-# ── Groq speech ───────────────────────────────────────────────────────────────
+# ── Speech (Groq, or a local OpenAI-compatible server) ───────────────────────
 
 class SpeechLimited(Exception):
-    """Groq said 429: out of speech quota for now."""
+    """The speech provider said 429: out of speech quota for now."""
 
 
-def _groq_headers() -> dict:
-    key = os.getenv("GROQ_API_KEY", "")
-    if not key:
-        raise RuntimeError("GROQ_API_KEY is not set")
-    return {"Authorization": f"Bearer {key}"}
+def _speech_headers(base: str, key_env: str) -> dict:
+    """Auth for a speech call. Groq needs GROQ_API_KEY. Any other server uses `key_env` when set
+    and no auth header at all when not (a local server on the LAN usually has none)."""
+    if base == GROQ:
+        key = os.getenv("GROQ_API_KEY", "")
+        if not key:
+            raise RuntimeError("GROQ_API_KEY is not set")
+        return {"Authorization": f"Bearer {key}"}
+    key = os.getenv(key_env, "").strip()
+    return {"Authorization": f"Bearer {key}"} if key else {}
 
 
 async def transcribe(client: httpx.AsyncClient, pcm: bytes, timeout: float = 30) -> str:
     response = await client.post(
-        f"{GROQ}/audio/transcriptions",
-        headers=_groq_headers(),
+        f"{STT_URL}/audio/transcriptions",
+        headers=_speech_headers(STT_URL, "BEAM_STT_KEY"),
         files={"file": ("note.wav", _wav(pcm), "audio/wav")},
         data={"model": STT_MODEL, "response_format": "json", "temperature": "0"},
         timeout=timeout,
     )
-    groqmeter.record("stt", STT_MODEL, response.headers)
+    if STT_PROVIDER == "groq":
+        groqmeter.record("stt", STT_MODEL, response.headers)
     if response.status_code == 429:
         raise SpeechLimited("speech-to-text")
     if response.status_code != 200:
@@ -257,12 +273,13 @@ async def transcribe(client: httpx.AsyncClient, pcm: bytes, timeout: float = 30)
 
 async def synthesize(client: httpx.AsyncClient, text: str, voice: str = TTS_VOICE) -> bytes:
     response = await client.post(
-        f"{GROQ}/audio/speech",
-        headers=_groq_headers(),
+        f"{TTS_URL}/audio/speech",
+        headers=_speech_headers(TTS_URL, "BEAM_TTS_KEY"),
         json={"model": TTS_MODEL, "voice": voice, "input": text, "response_format": "wav"},
         timeout=30,
     )
-    groqmeter.record("tts", TTS_MODEL, response.headers)
+    if TTS_PROVIDER == "groq":
+        groqmeter.record("tts", TTS_MODEL, response.headers)
     if response.status_code == 429:
         raise SpeechLimited("text-to-speech")
     if response.status_code != 200:
@@ -494,7 +511,7 @@ class BeamSession:
             status = 500
             raise
         finally:
-            self.rec("stt", workflow=workflow, provider="groq", model=STT_MODEL, status=status,
+            self.rec("stt", workflow=workflow, provider=STT_PROVIDER, model=STT_MODEL, status=status,
                      audio_s=len(pcm) / (RATE * 2), ms=(time.monotonic() - t0) * 1000)
 
     async def tts(self, text: str) -> bytes:
@@ -510,7 +527,7 @@ class BeamSession:
             status = 500
             raise
         finally:
-            self.rec("tts", workflow="voice", provider="groq", model=TTS_MODEL, status=status, chars=len(text),
+            self.rec("tts", workflow="voice", provider=TTS_PROVIDER, model=TTS_MODEL, status=status, chars=len(text),
                      audio_s=len(pcm) / (RATE * 2), ms=(time.monotonic() - t0) * 1000)
 
     # ── a turn ──
@@ -757,7 +774,7 @@ class BeamSession:
 
 @router.websocket("/api/v1/beam")
 async def beam(ws: WebSocket):
-    user = _authorize(ws)
+    user = await asyncio.to_thread(_authorize, ws)   # a local node's key check may wait on the network
     if not user:
         presented = bool(_bearer(ws))
         logger.warning("beam refused: %s from %s", "key not accepted" if presented else "no key",
