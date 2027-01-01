@@ -68,7 +68,7 @@ def test_mcp_and_unknown_tools_always_ask(tmp_path):
     assert not trust.auto_allow("trusted", "Read", {"file_path": "/home/u/.ssh/id_ed25519"}, str(tmp_path))
 
 
-@pytest.mark.parametrize("cmd", ["cat .env", "head server/.env.local", "cat ~/.ssh/id_ed25519", "grep KEY <.env",
+@pytest.mark.parametrize("cmd", ["cat .env", "head server/.env.local", "cat web/.dev.vars", "cat ~/.ssh/id_ed25519", "grep KEY <.env",
                                  "ls && cat ~/.aws/credentials", "printenv", "env"])
 def test_secret_reads_are_never_auto_approved(cmd):
     assert not trust.bash_allowed("standard", cmd)

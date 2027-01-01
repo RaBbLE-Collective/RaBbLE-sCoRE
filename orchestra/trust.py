@@ -60,7 +60,7 @@ DANGER = re.compile(
         age|sops|gpg\s+--(delete|decrypt)|
         eval|exec|source
     )(\s|$)|\s-(delete|exec|execdir|fprint\w*)(\s|$)""", re.X)
-SENSITIVE_PATH = re.compile(r"(^|/)(\.git|\.ssh|\.gnupg|\.aws|\.config/rabble)(/|$)|(^|/)\.env[^/]*$|"
+SENSITIVE_PATH = re.compile(r"(^|/)(\.git|\.ssh|\.gnupg|\.aws|\.config/rabble)(/|$)|(^|/)\.env[^/]*$|(^|/)\.dev\.vars$|"
                             r"(^|/)\.claude/(settings[^/]*\.json|hooks)|\.(pem|key)$|id_(rsa|ed25519)|credentials|secrets?\.", re.I)
 
 
