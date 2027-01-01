@@ -1,8 +1,11 @@
 """Sort private notes with a local model: `python -m orchestra.notes init | sort | apply | undo`.
 
-Notes are plain `.md` / `.txt` files under RABBLE_NOTES (default ~/RaBbLE-Cosmos/notes). Drop them in
+Notes are `.md`, `.txt` or `.pdf` files under RABBLE_NOTES (default ~/RaBbLE-Cosmos/notes). Drop them in
 `inbox/`. `sort` asks a model for a notebook, title and tags and only records the suggestion; `apply`
-moves the files; `undo` moves the last applied batch back. A note's text is never rewritten.
+moves the files; `undo` moves the last applied batch back. A note is never rewritten.
+
+A PDF is read through `pdftotext` (poppler-utils, the distro package, run as a separate program). A
+scanned PDF holds pictures and no text, so it stays in the inbox until something can read it.
 
 The model must be on this machine: any address that is not loopback is refused, so a note cannot
 leave the laptop by a mistyped URL or an inherited setting.
@@ -14,6 +17,8 @@ import argparse
 import json
 import os
 import re
+import shutil
+import subprocess
 import sys
 import urllib.request
 from pathlib import Path
@@ -21,7 +26,9 @@ from urllib.parse import urlsplit
 
 DEFAULT_URL = "http://127.0.0.1:8080"          # llama-router.sh's address, as in local_models.py
 LOOPBACK = {"127.0.0.1", "localhost", "::1"}
-NOTE_EXT = {".md", ".txt"}
+NOTE_EXT = {".md", ".txt", ".pdf"}
+PDF_PAGES = 5           # pages read from a PDF: enough to tell what it is
+PDF_TIMEOUT_S = 60      # a damaged PDF must not hang the sort
 MAX_CHARS = 6000        # how much of one note the model reads; about 1500 tokens
 MAX_TAGS = 5
 TIMEOUT_S = 300         # a large model can take minutes to load on the first note
@@ -88,6 +95,22 @@ def parse(reply: str) -> dict | None:
         return None
 
 
+def read_note(note: Path) -> str | None:
+    """The first MAX_CHARS of a note's text, or None when there is nothing to read."""
+    if note.suffix.lower() != ".pdf":
+        return note.read_text(encoding="utf-8", errors="replace")[:MAX_CHARS]
+    if not shutil.which("pdftotext"):
+        return None
+    # the full path starts with "/", so a file name can never be taken for an option
+    command = ["pdftotext", "-l", str(PDF_PAGES), "-enc", "UTF-8", str(note.resolve()), "-"]
+    try:
+        run = subprocess.run(command, capture_output=True, timeout=PDF_TIMEOUT_S, check=False)
+    except subprocess.TimeoutExpired:
+        return None
+    text = run.stdout.decode("utf-8", errors="replace").strip()
+    return text[:MAX_CHARS] if run.returncode == 0 and text else None
+
+
 def sort(base: Path, ask) -> dict:
     """Ask about every note in the inbox and save the suggestions; nothing is moved."""
     known = notebooks(base)
@@ -95,7 +118,10 @@ def sort(base: Path, ask) -> dict:
     for note in sorted((base / "inbox").iterdir()):
         if note.suffix.lower() not in NOTE_EXT or note.is_symlink() or not note.is_file():
             continue
-        text = note.read_text(encoding="utf-8", errors="replace")[:MAX_CHARS]
+        text = read_note(note)
+        if text is None:
+            print(f"  ?  {note.name}: no text to read (a scan, a damaged file, or pdftotext is missing)")
+            continue
         found = parse(ask(f"Existing notebooks: {', '.join(known) or 'none yet'}\n\nNote:\n{text}"))
         if found is None:
             print(f"  ?  {note.name}: no usable suggestion, left in the inbox")
