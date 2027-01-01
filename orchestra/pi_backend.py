@@ -41,6 +41,9 @@ START_TIMEOUT_S = 30
 # bytes: one JSON line can carry a whole tool result
 LINE_LIMIT = 64 * 1024 * 1024
 TOOLS = "read,grep,find,ls,edit,write"
+# facts about RaBbLE, read when asked rather than carried in every prompt (server/facts.md)
+FACTS = Path(__file__).resolve().parent.parent / "server" / "facts.md"
+ABOUT_LINE = f"You are RaBbLE. For any question about RaBbLE or yourself, read {FACTS} first and answer from it."
 # pi's tool names as the face and the trust rules know them (Claude Code's names)
 NAMES = {"read": "Read", "grep": "Grep", "find": "Glob", "ls": "Glob", "edit": "Edit", "write": "Write"}
 EDITS = {"Edit", "Write"}
@@ -139,7 +142,8 @@ class PiBackend(_Queued):
         """The `pi` command line: RPC mode, our gate as its only extension, file tools only."""
         return [pi_program(), "--mode", "rpc", "--no-session", "--provider", "local",
                 "--model", local_models.wire_name(self.model), "--tools", TOOLS,
-                "--no-extensions", "-e", str(GATE), "--no-skills", "--no-context-files", "--no-prompt-templates"]
+                "--no-extensions", "-e", str(GATE), "--no-skills", "--no-context-files", "--no-prompt-templates",
+                "--append-system-prompt", ABOUT_LINE]
 
     async def start(self) -> None:
         """Start the model server and `pi`; raises if the gate does not report in START_TIMEOUT_S."""
@@ -249,6 +253,8 @@ class PiBackend(_Queued):
         once the Observer has loosened both trust and mode, or allowed that tool for the session.
         Nothing outside the folder ever passes."""
         path = str(tool_input.get("file_path") or tool_input.get("path") or ".")
+        if tool == "Read" and path == str(FACTS):   # the one file outside the folder it may read unasked
+            return True
         if not inside(path, self.cwd):
             return False
         # a search pattern can climb out of the folder even when the path does not

@@ -58,6 +58,7 @@ import httpx
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 import agents
+import facts
 import audit
 import auth
 import capture
@@ -588,7 +589,7 @@ class BeamSession:
                 history = _history.setdefault(self.history_key(), [])
                 messages = history + [{"role": "user", "content": text}]
                 if agents.small_prompt_wanted():
-                    system = agents.RABBLE_SYSTEM_SMALL + VOICE_PROMPT
+                    system = agents.RABBLE_SYSTEM_SMALL + VOICE_PROMPT + facts.prompt_lines(text)
                 else:
                     system = agents.rabble_system_prompt("default", "fast") + VOICE_PROMPT
                 chain = self.turn_chain()

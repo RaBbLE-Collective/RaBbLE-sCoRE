@@ -63,6 +63,13 @@ def test_everything_else_asks(box, tool, tool_input):
     assert not session.passes(tool, tool_input)
 
 
+def test_only_the_fact_file_is_readable_outside_the_folder(box):
+    session = backend(box)
+    assert session.passes("Read", {"file_path": str(pi_backend.FACTS)})
+    assert not session.passes("Write", {"file_path": str(pi_backend.FACTS)})
+    assert not session.passes("Read", {"file_path": str(pi_backend.FACTS.parent / "env.defaults")})
+
+
 def test_edits_pass_only_after_both_trust_and_mode_are_loosened(box):
     session = backend(box)
     write = {"file_path": "note.md"}
