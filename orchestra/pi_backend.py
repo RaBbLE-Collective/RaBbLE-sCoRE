@@ -42,7 +42,8 @@ SEES_IMAGES = ("-vl", "muse")
 THINKS_QWEN_STYLE = ("qwen",)
 # pi's thinking level for a session. "off": on the S392 sort task (5 tries each) thinking off was
 # right as often as thinking with a 1,024-token budget (mean 2.6 against 2.4 of 6) in 18 to 32 s
-# against 52 to 158 s; unbounded thinking never finished. Qwen's template has no levels between.
+# against 52 to 158 s; unbounded thinking never finished. Qwen 4's template also takes reasoning_effort
+# low, high and xhigh; not yet measured here.
 THINKING_LEVEL = "off"
 # seconds for pi to start and for the gate to report
 START_TIMEOUT_S = 30
