@@ -151,6 +151,19 @@ def venv_python() -> Path:
     return home() / "venv" / ("Scripts/python.exe" if WINDOWS else "bin/python")
 
 
+def pip_install(arguments: list[str]) -> None:
+    """pip install into the node's own environment; stops the setup on failure."""
+    subprocess.run([str(venv_python()), "-m", "pip", "install", "--quiet", "--disable-pip-version-check",
+                    *arguments], check=True)
+
+
+def node_requirements() -> str:
+    """The server's packages without the cloud's Postgres driver (psycopg, LGPL): a node keeps
+    its data in SQLite, and db.py imports the driver only when DATABASE_URL is set."""
+    lines = (SERVER / "requirements.txt").read_text(encoding="utf-8").splitlines()
+    return "\n".join(line for line in lines if not line.startswith("psycopg")) + "\n"
+
+
 def load_settings() -> dict:
     """The node's saved settings; secrets are made on the first run and kept."""
     path = home() / "node.json"
@@ -159,6 +172,8 @@ def load_settings() -> dict:
     saved.setdefault("pocket_key", secrets.token_urlsafe(32))
     saved.setdefault("backend", detect_backend())
     saved.setdefault("model", MANIFEST["default_model"])
+    saved.setdefault("voice_engine", "pocket")   # or "system"
+    saved.setdefault("voice", "marius")          # or "javert"
     # accounts whose Pockets may log in through the public sCoRE (handles); empty = local key only
     saved.setdefault("owners", [])
     saved.setdefault("upstream", "")
@@ -187,8 +202,13 @@ def setup(backend: str | None, model: str | None) -> None:
     print("Python packages")
     if not venv_python().is_file():
         venv.create(home() / "venv", with_pip=True)
-    subprocess.run([str(venv_python()), "-m", "pip", "install", "--quiet", "--disable-pip-version-check",
-                    "-r", str(SERVER / "requirements.txt"), "-r", str(SERVER / "requirements-local.txt")], check=True)
+    wanted = home() / "requirements-node.txt"
+    wanted.write_text(node_requirements())
+    pip_install(["-r", str(wanted), "-r", str(SERVER / "requirements-local.txt")])
+    print("Voice")
+    if not WINDOWS and platform.system() == "Linux":   # the default Linux torch is a multi-gigabyte GPU build
+        pip_install(["torch", "--index-url", "https://download.pytorch.org/whl/cpu"])
+    pip_install(["-r", str(HERE / "requirements-voice.txt")])
     pull(settings["model"])
     save_settings(settings)
     print("Done. Start it with `rabble_node.py start`.")
@@ -270,6 +290,7 @@ def start(model_name: str | None) -> None:
     ]
     env = server_env(settings)
     env["WHISPER_PORT"], env["NODE_TTS_PORT"] = str(WHISPER_PORT), str(TTS_PORT)
+    env["NODE_TTS_ENGINE"], env["NODE_TTS_VOICE"] = settings["voice_engine"], settings["voice"]
     logs = home() / "logs"
     logs.mkdir(parents=True, exist_ok=True)
     running = []

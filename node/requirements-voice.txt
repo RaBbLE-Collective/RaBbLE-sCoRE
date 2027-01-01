@@ -1,0 +1,3 @@
+# The node's neural voice: Kyutai Pocket TTS (code MIT, weights CC-BY 4.0, see NOTICE), on the CPU.
+# Pinned: the package names the exact model revisions it downloads. torch comes with it (BSD).
+pocket-tts==4.0.1

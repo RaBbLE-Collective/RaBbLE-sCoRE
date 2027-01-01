@@ -1,0 +1,13 @@
+What a sCoRE node downloads and runs, and whom to credit. Keep this file with any copy.
+
+Voice model: Pocket TTS by Kyutai (Manu Orsini, Simon Rouard, Gabriel De Marmiesse, Vaclav Volhejn,
+Neil Zeghidour, Alexandre Defossez). Weights under CC BY 4.0, used unchanged.
+https://huggingface.co/kyutai/pocket-tts-without-voice-cloning
+https://creativecommons.org/licenses/by/4.0/
+Kyutai prohibits voice impersonation without consent, disinformation, and unlawful or harmful use.
+
+Voices: "marius" and "javert", donated recordings from the Unmute Voice Donation Project, CC0.
+https://huggingface.co/kyutai/tts-voices
+
+Software: Pocket TTS (MIT), llama.cpp (MIT), faster-whisper (MIT).
+Language models: each has its own licence, listed in manifest.json.
