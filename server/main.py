@@ -29,6 +29,7 @@ from accounts_routes import router as accounts_router
 from devices_routes import router as devices_router
 import pocket_store
 from pocket_routes import router as pocket_router
+from cosmos_blobs import router as cosmos_router
 from usage_routes import router as usage_router
 from beam import router as beam_router
 from node import router as node_router
@@ -116,6 +117,7 @@ app.include_router(accounts_router)   # AC2 sign-in (accounts.py)
 app.include_router(devices_router)   # AC7 device keys (devices.py)
 app.include_router(pocket_router)   # Pocket notes and conversations per member (pocket_store.py)
 app.include_router(usage_router)   # usage totals, limits and the account event log (usage.py)
+app.include_router(cosmos_router)  # sealed backup blobs, ciphertext only (cosmos_blobs.py)
 app.include_router(member_router)
 app.include_router(beam_router)   # RaBbLE-Pocket's voice link (beam.py)
 app.include_router(node_router)   # laptop node link (node.py)
