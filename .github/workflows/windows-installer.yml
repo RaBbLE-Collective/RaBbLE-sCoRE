@@ -1,0 +1,96 @@
+name: Windows installer
+
+# Builds RaBbLE-setup.exe, installs it silently on a real Windows machine and smoke tests what was
+# installed. Download it from the run's "Artifacts". No secrets are used.
+
+on:
+  push:
+    branches: [new-horizons]
+    paths: ['node/**', 'orchestra/**', 'ui/**', 'crew/**', 'tests/windows_smoke.py', '.github/workflows/windows-installer.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    name: Build, install and smoke test
+    env:
+      RABBLE_NODE_HOME: ${{ github.workspace }}\nodehome
+      PYTHONUTF8: '1'
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: RaBbLE-sCoRE
+      - uses: actions/checkout@v4
+        with:
+          repository: RaBbLE-Collective/RaBbLE-Grimoire
+          ref: new-horizons
+          path: RaBbLE-Grimoire
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Lay out what the installer carries
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $score = 'stage\RaBbLE-sCoRE'
+          New-Item -ItemType Directory -Force "$score\server", 'stage\RaBbLE-Grimoire\RaBbLE-Agent' | Out-Null
+          foreach ($folder in 'orchestra', 'ui', 'node', 'crew') { Copy-Item -Recurse "RaBbLE-sCoRE\$folder" "$score\$folder" }
+          Copy-Item RaBbLE-sCoRE\server\facts.md "$score\server\"
+          Copy-Item RaBbLE-sCoRE\LICENSE "$score\"
+          Copy-Item RaBbLE-Grimoire\RaBbLE-Agent\RaBbLE-Palette.md stage\RaBbLE-Grimoire\RaBbLE-Agent\
+          $crew = python -c "import sys; sys.path.insert(0,'RaBbLE-sCoRE/crew'); import roster; print(roster.CREW_SUBDIR)"
+          New-Item -ItemType Directory -Force "stage\RaBbLE-Grimoire\$(Split-Path $crew)" | Out-Null
+          Copy-Item -Recurse "RaBbLE-Grimoire\$crew" "stage\RaBbLE-Grimoire\$crew"
+          Get-ChildItem stage -Recurse -Directory -Filter __pycache__ | Remove-Item -Recurse -Force
+
+      - name: Build the installer
+        run: |
+          & "${env:ProgramFiles(x86)}\NSIS\makensis.exe" "/DSTAGE=$PWD\stage" "/DOUTFILE=$PWD\RaBbLE-setup.exe" RaBbLE-sCoRE\node\windows\rabble.nsi
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RaBbLE-setup
+          path: RaBbLE-setup.exe
+
+      - name: Install it silently
+        run: |
+          Start-Process .\RaBbLE-setup.exe -ArgumentList '/S' -Wait
+          if (-not (Test-Path "$env:LOCALAPPDATA\Programs\RaBbLE\RaBbLE-sCoRE\node\rabble_chat.py")) { throw 'not installed' }
+
+      - name: Set up from the installed copy, without the models
+        run: |
+          python "$env:LOCALAPPDATA\Programs\RaBbLE\RaBbLE-sCoRE\node\rabble_chat.py" setup --no-models --vram 12 --backend windows-cpu
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: The model server lists the models (empty stand-in files, nothing is loaded)
+        run: |
+          foreach ($name in 'Ministral-3-3B-Instruct-2512-Q4_K_M.gguf', 'Qwen3.5-9B-Q4_K_M.gguf') {
+            New-Item -ItemType File -Force "$env:RABBLE_NODE_HOME\models\$name" | Out-Null
+          }
+          $exe = (Get-ChildItem "$env:RABBLE_NODE_HOME\llama\windows-cpu" -Recurse -Filter llama-server.exe).FullName
+          $server = Start-Process $exe -PassThru -ArgumentList '--models-preset', "$env:RABBLE_NODE_HOME\terminal\models.ini", '--host', '127.0.0.1', '--port', '8081'
+          try {
+            foreach ($try in 1..60) {
+              try { $list = Invoke-RestMethod http://127.0.0.1:8081/v1/models; break } catch { Start-Sleep 1 }
+            }
+            $ids = $list.data.id
+            Write-Host "models: $ids"
+            if ($ids -notcontains 'qwen3.5-9b') { throw 'the preset was not read' }
+          } finally { Stop-Process -Id $server.Id -Force }
+
+      - name: pi, the permission gate and the terminal
+        run: |
+          $env:RABBLE_UNDER_TEST = "$env:LOCALAPPDATA\Programs\RaBbLE\RaBbLE-sCoRE"
+          $pi = "$env:RABBLE_NODE_HOME\terminal\pi\node_modules\@earendil-works\pi-coding-agent\dist\bundle\cli.js"
+          & "$env:RABBLE_NODE_HOME\terminal\venv\Scripts\python.exe" RaBbLE-sCoRE\tests\windows_smoke.py $pi "$PWD\work"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

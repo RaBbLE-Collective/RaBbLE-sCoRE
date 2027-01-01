@@ -82,8 +82,9 @@ def missing_tools() -> list[str]:
     return missing
 
 
-def setup(vram_gib: int | None, backend: str | None, big: bool) -> None:
-    """Download and check everything, then write the two settings files."""
+def setup(vram_gib: int | None, backend: str | None, big: bool, with_models: bool = True) -> None:
+    """Download and check everything, then write the two settings files. `with_models` False skips
+    the model downloads, for testing the rest of the setup."""
     missing = missing_tools()
     if missing:
         raise SystemExit("Install these, open a new window and run setup again:\n  " + "\n  ".join(missing))
@@ -94,7 +95,8 @@ def setup(vram_gib: int | None, backend: str | None, big: bool) -> None:
     for item in node.MANIFEST["llama"]["platforms"][backend]:
         node.unpack(node.fetch(item, node.home() / "downloads"), node.home() / "llama" / backend)
     models = node.home() / "models"
-    for name in [SMALL, MAIN] + ([BIG] if big else []):
+    wanted = [SMALL, MAIN] + ([BIG] if big else [])
+    for name in wanted if with_models else []:
         entry = TERMINAL["models"][name]
         print(f"{name}  ({entry['licence']})")
         for item in entry["files"]:
@@ -162,10 +164,11 @@ def main() -> int:
     parser.add_argument("--vram", type=int, help="GPU memory in GiB (AMD cards cannot be asked)")
     parser.add_argument("--backend", help="llama.cpp build, such as windows-vulkan or windows-cuda")
     parser.add_argument("--big", action="store_true", help="also the 7.7 GB model for code")
+    parser.add_argument("--no-models", action="store_true", help="setup without the model downloads (testing)")
     parser.add_argument("--folder", default=os.getcwd(), help="the folder rabble works in")
     args = parser.parse_args()
     if args.command == "setup":
-        setup(args.vram, args.backend, args.big)
+        setup(args.vram, args.backend, args.big, not args.no_models)
         return 0
     return start(os.path.abspath(args.folder))
 
