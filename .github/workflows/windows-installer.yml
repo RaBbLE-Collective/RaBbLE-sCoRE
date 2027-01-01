@@ -54,6 +54,8 @@ jobs:
 
       - name: Build the installer
         run: |
+          # the runner image does not carry NSIS
+          choco install nsis -y --no-progress | Out-Null
           & "${env:ProgramFiles(x86)}\NSIS\makensis.exe" "/DSTAGE=$PWD\stage" "/DOUTFILE=$PWD\RaBbLE-setup.exe" RaBbLE-sCoRE\node\windows\rabble.nsi
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
