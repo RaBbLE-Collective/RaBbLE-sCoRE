@@ -56,7 +56,7 @@ def test_models_are_listed_from_the_preset_before_the_server_runs(monkeypatch, t
     monkeypatch.setattr(lm, "DEFAULT_URL", "http://127.0.0.1:1")
     monkeypatch.setenv("RABBLE_LLAMA_ROUTER", str(script))
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
-    assert [row["value"] for row in lm.picker_rows()] == ["local:small"]
+    assert [row["value"] for row in lm.picker_rows()] == ["local:auto", "local:small"]
     with pytest.raises(RuntimeError, match="did not start"):
         lm.ensure_server()
 

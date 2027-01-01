@@ -134,6 +134,7 @@ class ServerTarget:
         self.opener = urllib.request.build_opener(_NoRedirect())
 
     def _call(self, method: str, path: str, data: bytes | None = None) -> bytes:
+        """One request to the server's blob API; ends the program with the status and reason on an HTTP error."""
         request = urllib.request.Request(self.label + "/api/v1/cosmos" + path, data, method=method,
                                          headers={"X-API-Key": self.key, "User-Agent": "rabble-cosmos",
                                                   "Content-Type": "application/octet-stream"})
@@ -240,6 +241,7 @@ def api_key() -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """The command line: keygen, backup or restore, to a folder or a sCoRE server. Returns the exit status."""
     parser = argparse.ArgumentParser(prog="orchestra.cosmos", description=__doc__.split("\n")[0])
     parser.add_argument("command", choices=["keygen", "backup", "restore"])
     where = parser.add_mutually_exclusive_group()

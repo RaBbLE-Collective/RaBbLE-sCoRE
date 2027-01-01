@@ -54,6 +54,14 @@ def claude_cli() -> str | None:
     return str(native) if native.is_file() else None
 
 
+def default_model(model: str | None, has_local_harness: bool) -> str | None:
+    """The model a new session opens on. With no Claude Code and no API key there is nothing in the
+    cloud to talk to, so a cloud name (or none) becomes the routed local model."""
+    if is_local(model) or not has_local_harness or claude_cli() or os.environ.get("ANTHROPIC_API_KEY"):
+        return model
+    return PREFIX + "auto"
+
+
 def server_url() -> str:
     """Base URL of the local model server, without a trailing slash."""
     return os.environ.get("RABBLE_LOCAL_LLM_URL", DEFAULT_URL).rstrip("/")
@@ -159,6 +167,9 @@ def picker_rows() -> list[dict]:
         # an outside server that is down cannot be started from here, so offer nothing
         names = [] if os.environ.get("RABBLE_LOCAL_LLM_URL") else preset_names()
     rows = []
+    if names:
+        rows.append({"value": PREFIX + "auto", "label": "local auto (small to big)", "family": None,
+                     "version": None, "latest": True})
     for name in names:
         # `latest` keeps the row on the picker's first screen
         rows.append({"value": PREFIX + name, "label": f"local {name}", "family": None, "version": None, "latest": True})

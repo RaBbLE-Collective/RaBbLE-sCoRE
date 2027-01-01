@@ -65,6 +65,7 @@ def ask_server(url: str, model: str | None):
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
     def ask(prompt: str) -> str:
+        """One JSON answer from the loopback model; at most 200 tokens."""
         body = {
             "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": prompt}],
             "temperature": 0,
@@ -171,6 +172,7 @@ def undo(base: Path) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """The command line: init, sort (suggest only), apply (move) and undo. Returns the exit status."""
     parser = argparse.ArgumentParser(prog="orchestra.notes", description=__doc__.split("\n")[0])
     parser.add_argument("command", choices=["init", "sort", "apply", "undo"])
     parser.add_argument("--url", default=os.getenv("RABBLE_LOCAL_LLM_URL") or DEFAULT_URL)

@@ -22,6 +22,7 @@ def main(argv=None) -> int:
     a = p.parse_args(argv)
 
     from ui.app import RabbleApp, SCORE_ROOT  # noqa: F401  (also puts crew/ on sys.path)
+    from orchestra import local_models
     from orchestra import pi_backend
     from orchestra.backend import ClaudeCodeBackend, ReplayBackend
     from ui.prefs import Settings
@@ -45,6 +46,7 @@ def main(argv=None) -> int:
 
     if a.replay:
         def factory(resume, cont):
+            """Build the backend for a new, resumed or continued session."""
             return ReplayBackend.from_file(a.replay, a.replay_delay)
     else:
         personas = grimoire = None
@@ -56,12 +58,14 @@ def main(argv=None) -> int:
             sys.stderr.write(f"rabble-ui: no lead persona ({e}); starting plain\n")
 
         def factory(resume, cont):
+            """Build the backend for a new, resumed or continued session."""
             lead = agents = None
             if personas is not None:
                 lead = build_ui_lead_prompt(personas, grimoire, settings.crew)
                 agents = build_agents(personas) if settings.crew else None
-            if pi_backend.serves(settings.model):   # a local model runs on pi's short loop
-                return pi_backend.PiBackend(cwd, model=settings.model, entropy=settings.carry)
+            model = local_models.default_model(settings.model, pi_backend.pi_program() is not None)
+            if pi_backend.serves(model):   # a local model runs on pi's short loop
+                return pi_backend.PiBackend(cwd, model=model, entropy=settings.carry)
             return ClaudeCodeBackend(cwd, append=lead, agents=agents, model=settings.model,
                                      permission_mode=settings.mode, resume=resume, continue_conversation=cont,
                                      trust_override=settings.trust, entropy=settings.carry, engine=engine)

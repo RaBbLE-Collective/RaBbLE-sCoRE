@@ -118,6 +118,7 @@ async def list_blobs(user_id: str = Depends(_member)):
 
 @router.put("/blobs/{name}")
 async def put_blob(name: str, request: Request, user_id: str = Depends(_member)):
+    """Store one sealed blob for a member: age data only, at most MAX_BLOB_BYTES, never overwritten."""
     _check_name(name)
     body = bytearray()
     async for chunk in request.stream():          # stop reading as soon as it is too big

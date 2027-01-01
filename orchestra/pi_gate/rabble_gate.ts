@@ -3,8 +3,9 @@
 // decides: by itself for a harmless look inside the folder, otherwise by asking the Observer.
 // It fails closed: no one to ask, or anything going wrong, blocks the call.
 
-// no shell: a local model is untrusted, and a shell command cannot be judged by its path
-const TOOLS = new Set(["read", "grep", "find", "ls", "edit", "write"]);
+// a local model is untrusted: the engine asks the Observer for every shell command, since one cannot
+// be judged by its path
+const TOOLS = new Set(["read", "grep", "find", "ls", "edit", "write", "bash"]);
 // the engine refuses to use a session whose gate has not said this
 const READY = "rabble-gate-ready";
 

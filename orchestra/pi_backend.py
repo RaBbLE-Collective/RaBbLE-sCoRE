@@ -5,8 +5,11 @@ Claude Code's (S390 benchmarks: RaBbLE-Grimoire/RaBbLE-sCoRE/benchmarks/S390). T
 `pi --mode rpc` as a child, speaks its JSON lines on stdin and stdout, and turns them into the same
 engine events the Claude backend emits, so the terminal does not know the difference.
 
-Untrusted by default, as every local session is: no shell, and `pi_gate/rabble_gate.ts` sends each
-tool call here before it runs. Not supported yet: resume, Crew, MCP.
+Untrusted by default, as every local session is: `pi_gate/rabble_gate.ts` sends each tool call here
+before it runs, and a shell command always waits for the Observer. Not supported yet: resume, Crew, MCP.
+
+With the model `local:auto`, router.py picks a model for each message and `pi` switches to it,
+keeping one conversation.
 
 Env:
   RABBLE_PI              path of the `pi` program (default: PATH, then the user install)
@@ -25,6 +28,7 @@ from typing import Any
 from . import events as ev
 from . import local_models
 from . import narrate
+from . import router
 from . import trust
 from .backend import _Queued
 from .entropy import Entropy
@@ -49,14 +53,16 @@ THINKING_LEVEL = "off"
 START_TIMEOUT_S = 30
 # bytes: one JSON line can carry a whole tool result
 LINE_LIMIT = 64 * 1024 * 1024
-TOOLS = "read,grep,find,ls,edit,write"
+TOOLS = "read,grep,find,ls,edit,write,bash"
+# seconds for pi to confirm a model switch before the message is sent anyway
+SWITCH_TIMEOUT_S = 10
 # facts about RaBbLE, read when asked rather than carried in every prompt (server/facts.md)
 FACTS = Path(__file__).resolve().parent.parent / "server" / "facts.md"
 ABOUT_LINE = (f"You are RaBbLE, made by Mark McConachie. For any question about RaBbLE, its parts or yourself, read "
               f"{FACTS} first and answer from it; never invent such facts. Stop when the answer is given: "
               "no closing offer or follow-up question.")
 # pi's tool names as the face and the trust rules know them (Claude Code's names)
-NAMES = {"read": "Read", "grep": "Grep", "find": "Glob", "ls": "Glob", "edit": "Edit", "write": "Write"}
+NAMES = {"read": "Read", "grep": "Grep", "find": "Glob", "ls": "Glob", "edit": "Edit", "write": "Write", "bash": "Bash"}
 EDITS = {"Edit", "Write"}
 
 
@@ -133,6 +139,9 @@ class PiBackend(_Queued):
         self._thinking = False
         self._allowed_tools: set[str] = set()   # "allow for session", inside the folder only
         self._side: set[asyncio.Task] = set()
+        self._routes = router.config() if model == router.AUTO else None   # None: one model, no routing
+        self._tier: str | None = None                                      # the last message's tier
+        self._switched: asyncio.Future | None = None                       # waiting for pi to change model
 
     # ── start and stop ──────────────────────────────────────────────────────
     def _write_config(self) -> Path:
@@ -158,13 +167,19 @@ class PiBackend(_Queued):
     def command(self) -> list[str]:
         """The `pi` command line: RPC mode, our gate as its only extension, file tools only."""
         return [pi_program(), "--mode", "rpc", "--no-session", "--provider", "local",
-                "--model", local_models.wire_name(self.model), "--tools", TOOLS,
+                "--model", self._first_model(), "--tools", TOOLS,
                 "--no-extensions", "-e", str(GATE), "--no-skills", "--no-context-files", "--no-prompt-templates",
                 "--thinking", THINKING_LEVEL, "--append-system-prompt", ABOUT_LINE]
+
+    def _first_model(self) -> str:
+        """The preset `pi` starts on; a routed session starts on its chat model."""
+        return self._routes["chat"] if self._routes else local_models.wire_name(self.model)
 
     async def start(self) -> None:
         """Start the model server and `pi`; raises if the gate does not report in START_TIMEOUT_S."""
         await asyncio.to_thread(local_models.ensure_server)
+        if self._routes:
+            await asyncio.to_thread(router.start_front, self._routes["front"])
         folder = await asyncio.to_thread(self._write_config)
         env = dict(os.environ, PI_CODING_AGENT_DIR=str(folder), PI_OFFLINE="1")   # no version or catalogue calls
         self._process = await asyncio.create_subprocess_exec(
@@ -180,7 +195,7 @@ class PiBackend(_Queued):
 
     def _announce(self) -> None:
         """Tell the face what was started: models, session id and entropy."""
-        name = local_models.wire_name(self.model)
+        name = self._first_model()
         rows = local_models.picker_rows()
         rows += [{"value": alias, "label": alias, "family": alias, "version": None, "latest": True}
                  for alias in ("opus", "sonnet", "haiku")]
@@ -222,11 +237,31 @@ class PiBackend(_Queued):
 
     async def send(self, text: str) -> None:
         """Give `pi` what the Observer typed; during a turn it is queued to steer it."""
+        if self._routes and not self._busy:   # a message said mid-turn stays with the model at work
+            text = await self._route(text)
         record: dict[str, Any] = {"type": "prompt", "message": text}
         if self._busy:   # said while it is working: delivered after the current step
             record["streamingBehavior"] = "steer"
         self._busy = True
         await self._tell(record)
+
+    async def _route(self, text: str) -> str:
+        """Pick this message's model and switch `pi` to it. Returns the message without any !tier."""
+        tier, text, decided_by = await asyncio.to_thread(router.choose, text, self._tier, self._routes)
+        self._tier = tier
+        model = self._routes[tier]
+        self._switched = asyncio.get_running_loop().create_future()
+        await self._tell({"type": "set_model", "provider": "local", "modelId": model})
+        try:
+            failure = await asyncio.wait_for(self._switched, SWITCH_TIMEOUT_S)
+        except TimeoutError:
+            failure = "pi did not confirm the switch"
+        if failure:
+            self.emit(ev.Error(f"could not switch to {model}: {failure}"))
+        else:
+            self.emit(ev.ModelUsed(model))
+            self.emit(ev.Narration(ev.LEAD, f"{tier}: {model} (chosen by {decided_by})"))
+        return text
 
     async def interrupt(self) -> None:
         """Refuse open asks, drop queued messages and abort the turn."""
@@ -246,7 +281,10 @@ class PiBackend(_Queued):
         """Switch to another local model in the same session."""
         if not local_models.is_local(model):
             raise ValueError("switching between cloud and local models takes a new session: /clear")
-        await self._tell({"type": "set_model", "provider": "local", "modelId": local_models.wire_name(model)})
+        self._routes = router.config() if model == router.AUTO else None
+        self._tier = None
+        if not self._routes:
+            await self._tell({"type": "set_model", "provider": "local", "modelId": local_models.wire_name(model)})
         self.model = model
 
     async def set_permission_mode(self, mode: str) -> None:
@@ -269,6 +307,8 @@ class PiBackend(_Queued):
         """Whether a call runs without asking. Looking inside the folder does; an edit does only
         once the Observer has loosened both trust and mode, or allowed that tool for the session.
         Nothing outside the folder ever passes."""
+        if tool == "Bash":   # a command cannot be judged by its path, in any mode or trust: always ask
+            return False
         path = str(tool_input.get("file_path") or tool_input.get("path") or ".")
         if tool == "Read" and path == str(FACTS):   # the one file outside the folder it may read unasked
             return True
@@ -304,7 +344,7 @@ class PiBackend(_Queued):
         finally:
             self.permissions.waiting.pop(ask_id, None)
         approved = reply.decision != "deny"
-        if reply.decision == "allow_session":
+        if reply.decision == "allow_session" and tool != "Bash":
             self._allowed_tools.add(tool)
         with contextlib.suppress(RuntimeError, ConnectionError):
             await self._tell({"type": "extension_ui_response", "id": request_id, "confirmed": approved})
@@ -335,7 +375,10 @@ class PiBackend(_Queued):
     def _handle(self, record: dict[str, Any]) -> None:
         """Turn one `pi` record into engine events."""
         kind = record.get("type")
-        if kind == "extension_ui_request":
+        if kind == "response" and record.get("command") == "set_model":
+            if self._switched and not self._switched.done():
+                self._switched.set_result(None if record.get("success") else str(record.get("error") or "refused"))
+        elif kind == "extension_ui_request":
             if record.get("method") == "notify" and record.get("message") == GATE_READY:
                 self._ready.set()
             elif record.get("method") == "confirm":
