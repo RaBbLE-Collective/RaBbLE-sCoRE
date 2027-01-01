@@ -5,7 +5,7 @@ local model (llama.cpp), local speech to text (whisper.cpp) and a local voice pl
     python rabble_node.py models            what can be installed
     python rabble_node.py pull NAME         download one model
     python rabble_node.py start [--model NAME]
-    python rabble_node.py set town NAME      also: units, skills (on | off), voice
+    python rabble_node.py set town NAME      also: units, skills (on | off), search (firecrawl | wikipedia), voice
 
 Everything downloaded is pinned in manifest.json and checked against its sha256 before use.
 Standard library only, so it runs before anything is installed. Python 3.11 or newer.
@@ -195,6 +195,7 @@ def load_settings() -> dict:
     saved.setdefault("skills", "on")             # timers, weather, lookups; "off" keeps all of it home
     saved.setdefault("town", "")                 # for "what's the weather"
     saved.setdefault("units", "fahrenheit")      # or "celsius"
+    saved.setdefault("search", "firecrawl")      # or "wikipedia"
     # accounts whose Pockets may log in through the public sCoRE (handles); empty = local key only
     saved.setdefault("owners", [])
     saved.setdefault("upstream", "")
@@ -225,6 +226,7 @@ def setup(backend: str | None, model: str | None) -> None:
         for item in MANIFEST["whisper"]["platforms"][whisper_platform()]:
             unpack(fetch(item, home() / "downloads"), home() / "whisper")
     fetch(MANIFEST["whisper"]["model"], home() / "models")
+    fetch(MANIFEST["whisper"]["vad"], home() / "models")
     print("Python packages")
     if not venv_python().is_file():
         venv.create(home() / "venv", with_pip=True)
@@ -261,6 +263,7 @@ def server_env(settings: dict) -> dict:
         "NODE_SKILLS": settings["skills"],
         "NODE_TOWN": settings["town"],
         "NODE_UNITS": settings["units"],
+        "NODE_SEARCH": settings["search"],
     })
     if settings["upstream"]:   # account keys, checked with the public sCoRE and limited to `owners`
         env["SCORE_AUTH_UPSTREAM"] = settings["upstream"]
@@ -312,7 +315,9 @@ def start(model_name: str | None) -> None:
     # on the CPU, so the GPU stays free for the language model
     whisper = [str(whisper_server()), "-m", str(models / MANIFEST["whisper"]["model"]["file"]),
                "--host", "127.0.0.1", "--port", str(WHISPER_PORT), "--inference-path", "/v1/audio/transcriptions",
-               "--language", "en", "--no-gpu", "--suppress-nst"]
+               "--language", "en", "--no-gpu", "--suppress-nst",
+               # hear only where someone is speaking: without this, silence is written down as "you"
+               "--vad", "--vad-model", str(models / MANIFEST["whisper"]["vad"]["file"])]
     python = str(venv_python())
     services = [
         ("llama", LLAMA_PORT, llama, HERE),
@@ -370,7 +375,7 @@ def main() -> None:
     commands.add_parser("pull").add_argument("name")
     commands.add_parser("start").add_argument("--model")
     change = commands.add_parser("set", help="change a setting, e.g. set town Leeds")
-    change.add_argument("key", choices=["town", "units", "skills", "voice", "voice_engine"])
+    change.add_argument("key", choices=["town", "units", "skills", "search", "voice", "voice_engine"])
     change.add_argument("value")
     args = parser.parse_args()
     if sys.version_info < (3, 11):

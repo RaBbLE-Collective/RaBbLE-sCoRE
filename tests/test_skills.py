@@ -55,12 +55,29 @@ def test_weather_without_a_town_asks_and_sends_nothing(monkeypatch):
     assert "Which town" in asyncio.run(skills.handle("what's the weather", "d")).say
 
 
-def test_a_lookup_gives_the_model_the_article(monkeypatch):
+WIKIPEDIA = {"query": {"pages": {"1": {"title": "Heron", "extract": "Herons are birds."}}}}
+
+
+def test_a_search_gives_the_model_web_results(monkeypatch):
+    async def post(url, body):
+        return {"data": {"web": [{"title": "Heron diet", "description": "Herons eat fish."}]}}
+    monkeypatch.setattr(skills, "_post", post)
+    found = asyncio.run(skills.handle("Search for what herons eat.", "d"))
+    assert "Herons eat fish." in found.context and not found.say
+
+
+@pytest.mark.parametrize("choice", ["firecrawl", "wikipedia"])
+def test_wikipedia_answers_when_the_web_search_cannot(monkeypatch, choice):
+    async def post(url, body):
+        assert choice == "firecrawl", "nothing goes to Firecrawl when Wikipedia is chosen"
+        raise skills.httpx.ConnectError("refused")
+
     async def get(url, params):
-        return {"query": {"pages": {"1": {"title": "Heron", "extract": "Herons are birds."}}}}
+        return WIKIPEDIA
+    monkeypatch.setenv("NODE_SEARCH", choice)
+    monkeypatch.setattr(skills, "_post", post)
     monkeypatch.setattr(skills, "_get", get)
-    found = asyncio.run(skills.handle("Look up herons.", "d"))
-    assert "Herons are birds." in found.context and not found.say
+    assert "Herons are birds." in asyncio.run(skills.handle("Look up herons.", "d")).context
 
 
 def test_ordinary_talk_is_left_alone():
