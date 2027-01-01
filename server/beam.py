@@ -59,6 +59,7 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 import agents
 import facts
+import skills
 import audit
 import auth
 import capture
@@ -593,6 +594,11 @@ class BeamSession:
                 else:
                     system = agents.rabble_system_prompt("default", "fast") + VOICE_PROMPT
                 chain = self.turn_chain()
+            # a node's own abilities (timers, weather, lookups): an answer, or something to answer from
+            found = skills.NOTHING
+            if not lang and skills.enabled():
+                found = await skills.handle(text, self.history_key())
+                system += found.context
 
             # Speech runs beside the writing: a queue of chunks, said in order.
             speech: asyncio.Queue[str | None] = asyncio.Queue()
@@ -602,9 +608,12 @@ class BeamSession:
             sink: dict = {}
             tl, ustatus = time.monotonic(), 499
             try:
-                async for piece in llm.stream_chat(messages, system, model_tier="fast",
-                                                   chain=chain, user=self.user, max_tokens=600,
-                                                   extra_body=LLM_EXTRA, sink=sink):
+                if found.say:
+                    pieces = skills.spoken(found.say)
+                else:
+                    pieces = llm.stream_chat(messages, system, model_tier="fast", chain=chain, user=self.user,
+                                             max_tokens=600, extra_body=LLM_EXTRA, sink=sink)
+                async for piece in pieces:
                     if "first_text" not in marks:
                         marks["first_text"] = time.monotonic() - t0
                     reply.append(piece)

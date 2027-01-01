@@ -11,3 +11,6 @@ https://huggingface.co/kyutai/tts-voices
 
 Software: Pocket TTS (MIT), llama.cpp (MIT), whisper.cpp (MIT) with OpenAI's Whisper model (MIT).
 Language models: each has its own licence, listed in manifest.json.
+
+Asked-for services, not shipped: weather data by Open-Meteo.com (CC BY 4.0; its free service is for
+non-commercial use). Lookups quote Wikipedia (CC BY-SA 4.0).

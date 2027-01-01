@@ -13,7 +13,7 @@ SOURCE = Path(__file__).resolve().parents[2] / "RaBbLE-Grimoire" / "RaBbLE-sCoRE
     ("Who are you?", "an entity, not an assistant"),
     ("Who made you?", "Mark McConachie"),
     ("Does my voice go to the cloud?", "on the computer in the house"),
-    ("What can you do?", "cannot search the web"),
+    ("What can you do?", "cannot search the whole web"),
 ])
 def test_a_question_about_rabble_brings_its_card(question, expected):
     assert expected in facts.prompt_lines(question)

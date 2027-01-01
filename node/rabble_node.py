@@ -5,6 +5,7 @@ local model (llama.cpp), local speech to text (whisper.cpp) and a local voice pl
     python rabble_node.py models            what can be installed
     python rabble_node.py pull NAME         download one model
     python rabble_node.py start [--model NAME]
+    python rabble_node.py set town NAME      also: units, skills (on | off), voice
 
 Everything downloaded is pinned in manifest.json and checked against its sha256 before use.
 Standard library only, so it runs before anything is installed. Python 3.11 or newer.
@@ -191,6 +192,9 @@ def load_settings() -> dict:
     saved.setdefault("model", MANIFEST["default_model"])
     saved.setdefault("voice_engine", "pocket")   # or "system"
     saved.setdefault("voice", "marius")          # or "javert"
+    saved.setdefault("skills", "on")             # timers, weather, lookups; "off" keeps all of it home
+    saved.setdefault("town", "")                 # for "what's the weather"
+    saved.setdefault("units", "fahrenheit")      # or "celsius"
     # accounts whose Pockets may log in through the public sCoRE (handles); empty = local key only
     saved.setdefault("owners", [])
     saved.setdefault("upstream", "")
@@ -254,6 +258,9 @@ def server_env(settings: dict) -> dict:
         "BEAM_LLM_CHAIN": f"local_llm:{settings['model']}",
         "BEAM_REASONING_EFFORT": "none",
         "USAGE_LIMITS": "off",   # no plan limits on your own hardware
+        "NODE_SKILLS": settings["skills"],
+        "NODE_TOWN": settings["town"],
+        "NODE_UNITS": settings["units"],
     })
     if settings["upstream"]:   # account keys, checked with the public sCoRE and limited to `owners`
         env["SCORE_AUTH_UPSTREAM"] = settings["upstream"]
@@ -362,6 +369,9 @@ def main() -> None:
     commands.add_parser("models")
     commands.add_parser("pull").add_argument("name")
     commands.add_parser("start").add_argument("--model")
+    change = commands.add_parser("set", help="change a setting, e.g. set town Leeds")
+    change.add_argument("key", choices=["town", "units", "skills", "voice", "voice_engine"])
+    change.add_argument("value")
     args = parser.parse_args()
     if sys.version_info < (3, 11):
         raise SystemExit("Python 3.11 or newer is needed")
@@ -369,6 +379,10 @@ def main() -> None:
         setup(args.backend, args.model)
     elif args.command == "pull":
         pull(args.name)
+    elif args.command == "set":
+        settings = load_settings()
+        settings[args.key] = args.value
+        save_settings(settings)
     elif args.command == "start":
         start(args.model)
     else:
