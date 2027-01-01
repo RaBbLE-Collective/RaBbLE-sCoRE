@@ -9,5 +9,5 @@ Kyutai prohibits voice impersonation without consent, disinformation, and unlawf
 Voices: "marius" and "javert", donated recordings from the Unmute Voice Donation Project, CC0.
 https://huggingface.co/kyutai/tts-voices
 
-Software: Pocket TTS (MIT), llama.cpp (MIT), faster-whisper (MIT).
+Software: Pocket TTS (MIT), llama.cpp (MIT), whisper.cpp (MIT) with OpenAI's Whisper model (MIT).
 Language models: each has its own licence, listed in manifest.json.

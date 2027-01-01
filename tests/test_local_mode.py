@@ -273,35 +273,13 @@ def test_usage_limits_off_never_refuses(monkeypatch):
         usage.check({"sub": "u1", "tier": "free"}, "turn")
 
 
-# ── whisper_server's WAV decoding (no model needed) ──────────────────────────
+# ── a transcript with no speech in it ────────────────────────────────────────
 
-def _wav(frames: bytes, rate=16000, channels=1, width=2) -> bytes:
-    import io
-    import wave
-    buf = io.BytesIO()
-    with wave.open(buf, "wb") as w:
-        w.setnchannels(channels)
-        w.setsampwidth(width)
-        w.setframerate(rate)
-        w.writeframes(frames)
-    return buf.getvalue()
-
-
-def test_whisper_wav_decoding():
-    np = pytest.importorskip("numpy")
-    import struct
-    import whisper_server
-
-    mono = whisper_server.wav_to_samples(_wav(struct.pack("<hhh", 0, 16384, -32768)))
-    assert mono.dtype == np.float32 and list(mono) == [0.0, 0.5, -1.0]       # full scale maps to +-1
-
-    stereo = whisper_server.wav_to_samples(_wav(struct.pack("<hhhh", 16384, 0, 0, -16384), channels=2))
-    assert list(stereo) == [0.25, -0.25]                                       # channels averaged
-
-    one_second_8k = whisper_server.wav_to_samples(_wav(b"\x00\x00" * 8000, rate=8000))
-    assert len(one_second_8k) == 16000                                         # resampled to 16 kHz
-
-    with pytest.raises(ValueError):
-        whisper_server.wav_to_samples(_wav(b"\x00" * 100, width=1))            # 8-bit refused
-    with pytest.raises(ValueError):
-        whisper_server.wav_to_samples(b"not a wav file at all")
+@pytest.mark.parametrize("heard,kept", [
+    ("[BLANK_AUDIO]", ""),
+    (" (wind blowing) [ Silence ] ", ""),
+    ("What time is it? (coughs)", "What time is it? (coughs)"),
+    ("hello", "hello"),
+])
+def test_notes_are_not_speech(heard, kept):
+    assert beam.spoken_words(heard.strip()) == kept

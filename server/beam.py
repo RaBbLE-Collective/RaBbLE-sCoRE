@@ -28,9 +28,9 @@ Env:
   BEAM_LLM_CHAIN       provider:model,... (default Groq gpt-oss-20b, then gpt-oss-120b)
                        a linked, healthy laptop node (server/node.py) is tried first per turn
   BEAM_STT_URL         base URL of an OpenAI-compatible speech-to-text server, e.g. http://127.0.0.1:8001/v1
-                       (default Groq). Local mode: faster-whisper-server / speaches.
+                       (default Groq). Local mode: whisper.cpp's whisper-server.
   BEAM_STT_KEY         bearer key for BEAM_STT_URL (optional for a local server)
-  BEAM_STT_MODEL       default whisper-large-v3-turbo (Groq); a local server names its own, e.g. Systran/faster-whisper-small.en
+  BEAM_STT_MODEL       default whisper-large-v3-turbo (Groq); a local server names its own, e.g. small.en
   BEAM_TTS_URL         base URL of an OpenAI-compatible text-to-speech server (default Groq). Must answer 16-bit PCM WAV.
   BEAM_TTS_KEY         bearer key for BEAM_TTS_URL (optional for a local server)
   BEAM_TTS_MODEL       default canopylabs/orpheus-v1-english (Groq); a local server names its own
@@ -254,6 +254,15 @@ def _speech_headers(base: str, key_env: str) -> dict:
     return {"Authorization": f"Bearer {key}"} if key else {}
 
 
+# Whisper writes a note, not words, for a clip with no speech: [BLANK_AUDIO], (wind), [ Silence ]
+_NOTE_ONLY = re.compile(r"^(\s*(\[[^\]]*\]|\([^)]*\))[\s.]*)+$")
+
+
+def spoken_words(text: str) -> str:
+    """The transcript, or "" when it holds only such notes, so silence is not sent to the model."""
+    return "" if _NOTE_ONLY.match(text) else text
+
+
 async def transcribe(client: httpx.AsyncClient, pcm: bytes, timeout: float = 30) -> str:
     response = await client.post(
         f"{STT_URL}/audio/transcriptions",
@@ -268,7 +277,7 @@ async def transcribe(client: httpx.AsyncClient, pcm: bytes, timeout: float = 30)
         raise SpeechLimited("speech-to-text")
     if response.status_code != 200:
         raise RuntimeError(f"STT {response.status_code}: {response.text[:200]}")
-    return (response.json().get("text") or "").strip()
+    return spoken_words((response.json().get("text") or "").strip())
 
 
 async def synthesize(client: httpx.AsyncClient, text: str, voice: str = TTS_VOICE) -> bytes:

@@ -1,5 +1,0 @@
-# Extra packages for a local inference node (whisper_server.py): speech-to-text on this machine.
-# Install after requirements.txt:  uv pip install -r requirements.txt -r requirements-local.txt
-# faster-whisper is MIT, CTranslate2 is MIT, numpy is BSD; the model weights download from Hugging Face on first run.
-faster-whisper>=1.1
-python-multipart

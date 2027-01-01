@@ -1,5 +1,5 @@
 """A sCoRE node on your own computer: the same server as the public sCoRE (../server), with a
-local model (llama.cpp), local speech to text (Whisper) and a local voice plugged into it.
+local model (llama.cpp), local speech to text (whisper.cpp) and a local voice plugged into it.
 
     python rabble_node.py setup [--backend windows-cuda] [--model NAME]
     python rabble_node.py models            what can be installed
@@ -108,7 +108,7 @@ def fetch(item: dict, folder: Path) -> Path:
 
 
 def unpack(archive: Path, folder: Path) -> None:
-    """Extract a checked llama.cpp archive; refuses entries that would land outside `folder`."""
+    """Extract a checked llama.cpp or whisper.cpp archive; refuses entries that would land outside `folder`."""
     folder.mkdir(parents=True, exist_ok=True)
     if archive.suffix == ".zip":
         with zipfile.ZipFile(archive) as bundle:
@@ -125,6 +125,23 @@ def llama_server(backend: str) -> Path:
     if not found:
         raise SystemExit("llama.cpp is not installed: run `rabble_node.py setup`")
     return found[0]
+
+
+def whisper_platform() -> str | None:
+    """The whisper.cpp build to download, or None where upstream ships no server (macOS)."""
+    return {"Windows": "windows", "Linux": "linux"}.get(platform.system())
+
+
+def whisper_server() -> Path:
+    """The whisper-server program: ours, else one already installed (`brew install whisper-cpp`)."""
+    name = "whisper-server.exe" if WINDOWS else "whisper-server"
+    found = sorted((home() / "whisper").rglob(name))
+    if found:
+        return found[0]
+    on_path = shutil.which(name)
+    if on_path:
+        return Path(on_path)
+    raise SystemExit("whisper-server is not installed: run `rabble_node.py setup` (macOS: brew install whisper-cpp)")
 
 
 def model_entry(name: str) -> dict:
@@ -199,12 +216,17 @@ def setup(backend: str | None, model: str | None) -> None:
     print(f"llama.cpp {MANIFEST['llama']['build']} for {settings['backend']}")
     for item in MANIFEST["llama"]["platforms"][settings["backend"]]:
         unpack(fetch(item, home() / "downloads"), home() / "llama" / settings["backend"])
+    print(f"whisper.cpp {MANIFEST['whisper']['build']} (speech to text)")
+    if whisper_platform():
+        for item in MANIFEST["whisper"]["platforms"][whisper_platform()]:
+            unpack(fetch(item, home() / "downloads"), home() / "whisper")
+    fetch(MANIFEST["whisper"]["model"], home() / "models")
     print("Python packages")
     if not venv_python().is_file():
         venv.create(home() / "venv", with_pip=True)
     wanted = home() / "requirements-node.txt"
     wanted.write_text(node_requirements())
-    pip_install(["-r", str(wanted), "-r", str(SERVER / "requirements-local.txt")])
+    pip_install(["-r", str(wanted)])
     print("Voice")
     if not WINDOWS and platform.system() == "Linux":   # the default Linux torch is a multi-gigabyte GPU build
         pip_install(["torch", "--index-url", "https://download.pytorch.org/whl/cpu"])
@@ -223,7 +245,7 @@ def server_env(settings: dict) -> dict:
         "JWT_SECRET": settings["jwt_secret"],
         "DATA_DIR": str(home() / "data"),
         "BEAM_STT_URL": f"http://127.0.0.1:{WHISPER_PORT}/v1",
-        "BEAM_STT_MODEL": "small.en",
+        "BEAM_STT_MODEL": "small.en",      # whisper.cpp serves one model; the name is only logged
         "BEAM_TTS_URL": f"http://127.0.0.1:{TTS_PORT}/v1",
         "BEAM_TTS_MODEL": "system",
         "BEAM_TTS_VOICE": "system",
@@ -280,16 +302,20 @@ def start(model_name: str | None) -> None:
              "--jinja", "--reasoning", "off", "--ctx-size", str(model["preset"]["ctx-size"])]
     if "mmproj" in model["preset"]:
         llama += ["--mmproj", str(models / model["preset"]["mmproj"])]
+    # on the CPU, so the GPU stays free for the language model
+    whisper = [str(whisper_server()), "-m", str(models / MANIFEST["whisper"]["model"]["file"]),
+               "--host", "127.0.0.1", "--port", str(WHISPER_PORT), "--inference-path", "/v1/audio/transcriptions",
+               "--language", "en", "--no-gpu", "--suppress-nst"]
     python = str(venv_python())
     services = [
         ("llama", LLAMA_PORT, llama, HERE),
-        ("whisper", WHISPER_PORT, [python, "-m", "whisper_server"], SERVER),
+        ("whisper", WHISPER_PORT, whisper, HERE),
         ("voice", TTS_PORT, [python, str(HERE / "tts_server.py")], HERE),
         ("score", SCORE_PORT, [python, "-m", "uvicorn", "main:app", "--host", "0.0.0.0",
                                "--port", str(SCORE_PORT)], SERVER),
     ]
     env = server_env(settings)
-    env["WHISPER_PORT"], env["NODE_TTS_PORT"] = str(WHISPER_PORT), str(TTS_PORT)
+    env["NODE_TTS_PORT"] = str(TTS_PORT)
     env["NODE_TTS_ENGINE"], env["NODE_TTS_VOICE"] = settings["voice_engine"], settings["voice"]
     logs = home() / "logs"
     logs.mkdir(parents=True, exist_ok=True)
