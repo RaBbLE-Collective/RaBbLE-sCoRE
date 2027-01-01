@@ -15,7 +15,7 @@ Paths below are in the Grimoire: `RaBbLE-Grimoire/` at the Collective root, `../
 5. **Docs live in the Grimoire.** Members hold code and their door (`AGENT.md`, `CONTEXT.md`, `README.md`); a `README.md` is a copy of its Grimoire source, `RaBbLE-<Member>/README.md` (`spells/readmes.sh`). A change that makes a door wrong fixes the door in the same commit.
 6. **Commits:** `[impulse] ~ [organ] >> [revelation] // %STATE%`, on `new-horizons`. No AI attribution. Stage only what you wrote (`spells/mine.sh`).
 7. **Spelling:** RaBbLE, sCoRE, NeBuLA, as written. No em dashes in anything a visitor reads.
-8. **Third-party code:** permissive only, in its own folder with its licence.
+8. **Third-party code:** permissive only, in its own folder with its licence. Model weights and data may also be CC BY 4.0, with the credit carried wherever they go.
 9. **Architecture is Mark's.** Propose, with sources; do not decide.
 
 Before you finish: `python3 spells/rules-check.py <repo>` runs every check that applies.
