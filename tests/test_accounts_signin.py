@@ -520,7 +520,8 @@ def test_rate_limit_windows_are_pruned():
     rate_limit._windows.clear()
     rate_limit._windows["old"].append(time.monotonic() - 90000)
     rate_limit._windows["empty"]
-    rate_limit._last_prune = 0.0
+    # not 0.0: the monotonic clock counts from boot, and a CI runner can be under a minute old
+    rate_limit._last_prune = float("-inf")
     rate_limit.peek("anything", 60, 1)
     assert "old" not in rate_limit._windows and "empty" not in rate_limit._windows
 
