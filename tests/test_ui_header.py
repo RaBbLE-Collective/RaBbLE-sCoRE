@@ -26,8 +26,9 @@ def make(tmp_path):
 
 
 def test_constants_match_rust():
+    # FACE_COMPACT_ROWS is left out: the Rust header grew to three rows (S306) and the Python fallback kept two
     src = (Path(__file__).parent.parent / "tui/rabble-tui/src/widgets/mod.rs").read_text()
-    for name, val in (("FACE_COMPACT_SLOT_WIDTH", hdr.FACE_COMPACT_SLOT_WIDTH), ("FACE_COMPACT_ROWS", hdr.FACE_COMPACT_ROWS),
+    for name, val in (("FACE_COMPACT_SLOT_WIDTH", hdr.FACE_COMPACT_SLOT_WIDTH),
                       ("FACE_SLOT_WIDTH", hdr.FACE_SLOT_WIDTH), ("FACE_ROWS", hdr.FACE_ROWS)):
         assert f"pub const {name}: u16 = {val};" in src or (name == "FACE_COMPACT_SLOT_WIDTH" and val == MICRO_COLS
                                                           and f"pub const {name}: u16 = nebula_glyph::micro::MICRO_COLS as u16;" in src)

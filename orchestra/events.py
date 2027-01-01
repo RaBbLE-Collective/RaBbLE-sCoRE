@@ -32,7 +32,9 @@ class Event:
     kind: ClassVar[str] = ""
 
     def __init_subclass__(cls, **kw):
-        super().__init_subclass__(**kw)
+        # super() is spelled out: slots=True makes dataclass build a new class, and before Python 3.14
+        # the zero-argument form still points at the discarded one (B-52)
+        super(Event, cls).__init_subclass__(**kw)
         cls.kind = cls.__name__
         _KINDS[cls.kind] = cls
 

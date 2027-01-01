@@ -29,7 +29,7 @@ PLAIN_TOOLS = {"Agent", "Task", "TodoWrite", "TaskCreate", "TaskUpdate", "TaskLi
                "TaskStop", "SendMessage", "ExitPlanMode"}
 
 SAFE_BASH = {"ls", "pwd", "cat", "head", "tail", "wc", "grep", "rg", "fd", "find", "tree", "stat", "file", "du", "df",
-             "echo", "printf", "which", "whoami", "date", "uname", "env", "printenv", "sort", "uniq", "cut", "diff",
+             "echo", "printf", "which", "whoami", "date", "uname", "sort", "uniq", "cut", "diff",
              "basename", "dirname", "realpath", "readlink", "id", "hostname", "true", "false", "test", "[", "jq", "nl"}
 SAFE_GIT = {"status", "log", "diff", "show", "branch", "remote", "rev-parse", "ls-files", "blame", "describe",
             "shortlog", "tag", "stash", "config", "reflog", "grep"}
@@ -101,8 +101,24 @@ def _safe_segment(segment: str) -> bool:
     return cmd in SAFE_BASH
 
 
+def _reads_secrets(command: str) -> bool:
+    """True when a command names a sensitive file or would print the environment, which holds keys.
+    It matches the words as written, so a glob or a variable can dodge it: this narrows what is
+    approved unasked and is not a fence."""
+    for segment in _segments(command):
+        words = _words(segment)
+        if words and os.path.basename(words[0]) in ("env", "printenv"):
+            return True
+        # a redirect or a `--file=` prefix is stripped so the path itself is what gets matched
+        if any(SENSITIVE_PATH.search(word.lstrip("<").split("=")[-1]) for word in words):
+            return True
+    return False
+
+
 def bash_allowed(profile: str, command: str) -> bool:
     if profile == "strict" or not command.strip():
+        return False
+    if _reads_secrets(command):
         return False
     if DANGER.search(command) or _REDIRECT_OUT.search(command):
         return False

@@ -2,7 +2,8 @@ name: Deploy sCoRE CF Proxy to Cloudflare Workers
 
 on:
   push:
-    branches: [main, new-horizons]
+    # production only: a new-horizons push must not change the live proxy
+    branches: [main]
     paths: ['cf-proxy.js', 'wrangler.jsonc', '.github/workflows/deploy-proxy.yml']
     tags: ['v*']
   workflow_dispatch:

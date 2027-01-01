@@ -90,12 +90,6 @@ def _octant_table():
     Unicode 16's BLOCK OCTANT run skips the 26 patterns that older block glyphs already draw.
     kitty, foot, wezterm and ghostty draw all of these themselves, independent of the font.
     """
-    import unicodedata
-    table = {}
-    for cp in range(0x1CD00, 0x1CDE6):
-        m = re.match(r"BLOCK OCTANT-(\d+)$", unicodedata.name(chr(cp), ""))
-        if m:
-            table[sum(1 << (int(d) - 1) for d in m.group(1))] = chr(cp)
     older = {(): " ", (1,): 0x1CEA8, (2,): 0x1CEAB, (1, 2): 0x1FB82, (1, 3): 0x2598, (2, 4): 0x259D,
              (1, 2, 3, 4): 0x2580, (3, 5): 0x1FBE6, (4, 6): 0x1FBE7, (1, 2, 3, 4, 5, 6): 0x1FB85,
              (7,): 0x1CEA3, (5, 7): 0x2596, (1, 3, 5, 7): 0x258C, (2, 4, 5, 7): 0x259E,
@@ -103,8 +97,16 @@ def _octant_table():
              (2, 4, 6, 8): 0x2590, (1, 2, 3, 4, 6, 8): 0x259C, (7, 8): 0x2582, (5, 6, 7, 8): 0x2584,
              (1, 3, 5, 6, 7, 8): 0x2599, (2, 4, 5, 6, 7, 8): 0x259F, (3, 4, 5, 6, 7, 8): 0x2586,
              tuple(range(1, 9)): 0x2588}
+    table = {}
     for octs, ch in older.items():
         table[sum(1 << (o - 1) for o in octs)] = ch if isinstance(ch, str) else chr(ch)
+    # the run U+1CD00..U+1CDE5 holds every other pattern in rising bit order, so it is counted out here
+    # rather than read from unicodedata names, which Python before 3.14 does not have
+    code = 0x1CD00
+    for bits in range(256):
+        if bits not in table:
+            table[bits] = chr(code)
+            code += 1
     assert len(table) == 256
     return table
 
