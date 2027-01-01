@@ -1,5 +1,6 @@
 
-import osfrom grimoire import load_grimoire_context as _load_grimoire
+import os
+from grimoire import load_grimoire_context as _load_grimoire
 
 # Load once at startup — gists are stable between restarts
 _GRIMOIRE_CONTEXT = _load_grimoire()
