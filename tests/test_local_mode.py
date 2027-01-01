@@ -291,5 +291,5 @@ def test_small_models_get_the_small_prompt(monkeypatch):
     assert not agents.small_prompt_wanted()
     monkeypatch.setenv("BEAM_PROMPT", "small")
     assert agents.small_prompt_wanted()
-    assert len(agents.RABBLE_SYSTEM_SMALL) < 500   # characters: the point is to stay short
+    assert len(agents.RABBLE_SYSTEM_SMALL) < 1300   # characters: the point is to stay short
     assert "RaBbLE" in agents.RABBLE_SYSTEM_SMALL

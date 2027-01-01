@@ -2,9 +2,11 @@
 
 The cards are in facts.md, a copy of RaBbLE-Grimoire/RaBbLE-sCoRE/RaBbLE-sCoRE-Facts.md. A card is
 brought up when the question holds one of its `Match:` phrases as whole words. No model is involved,
-so it costs no extra pass and does not depend on a small model deciding to look.
+so it costs no extra pass and does not depend on a small model deciding to look. A card with an
+`On:` line holds only for a home node or only for the public sCoRE.
 """
 
+import os
 import re
 from pathlib import Path
 
@@ -13,11 +15,21 @@ CARDS_FILE = Path(__file__).resolve().parent / "facts.md"
 MAX_CARDS = 2
 
 
-def load(path: Path = CARDS_FILE) -> list[tuple[str, list[str], str]]:
-    """The cards as (title, match phrases, facts). Text before the first `##` is about the file."""
+def surface() -> str:
+    """"node" for a sCoRE at home (its launcher sets SCORE_NODE), else "cloud"."""
+    return "node" if os.getenv("SCORE_NODE") else "cloud"
+
+
+def load(path: Path = CARDS_FILE, where: str | None = None) -> list[tuple[str, list[str], str]]:
+    """The cards that hold on `where` (default this server) as (title, match phrases, facts).
+    Text before the first `##` is about the file."""
+    where = where or surface()
     cards = []
     for block in path.read_text(encoding="utf-8").split("\n## ")[1:]:
         title, match, *facts = block.strip().split("\n")
+        if facts and facts[0].startswith("On:"):
+            if facts.pop(0).removeprefix("On:").strip() != where:
+                continue
         phrases = [phrase.strip().lower() for phrase in match.removeprefix("Match:").split(",")]
         cards.append((title, phrases, " ".join(facts).strip()))
     return cards
@@ -36,7 +48,7 @@ def lookup(question: str) -> list[str]:
 
 
 def prompt_lines(question: str) -> str:
-    """What to add to a small model's system prompt for this question; "" when nothing matches."""
+    """What to add to the system prompt for this question; "" when nothing matches."""
     found = lookup(question)
     if not found:
         return ""

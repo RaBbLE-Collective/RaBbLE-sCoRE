@@ -7,6 +7,13 @@ import pytest
 import skills
 
 
+@pytest.fixture(autouse=True)
+def on_a_node(monkeypatch):
+    """Every skill on, as on a home node; the cloud tests below change this."""
+    monkeypatch.setenv("SCORE_NODE", "1")
+    monkeypatch.setenv("NODE_SKILLS", "on")
+
+
 @pytest.mark.parametrize("text,seconds", [
     ("set a timer for 5 minutes", 300), ("set a ten minute timer", 600), ("timer for 90 seconds", 90),
     ("an hour and a half timer", 5400), ("half an hour timer", 1800), ("set a timer", 0),
@@ -82,3 +89,19 @@ def test_wikipedia_answers_when_the_web_search_cannot(monkeypatch, choice):
 
 def test_ordinary_talk_is_left_alone():
     assert asyncio.run(skills.handle("What is the capital of France?", "d")) == skills.NOTHING
+
+
+@pytest.mark.parametrize("text,said", [
+    ("set a timer for five seconds", "can't set timers"),
+    ("search for herons", "can't search the web"),
+])
+def test_the_cloud_refuses_what_it_cannot_do(monkeypatch, text, said):
+    monkeypatch.delenv("SCORE_NODE")
+    monkeypatch.delenv("CLOUD_SKILLS", raising=False)
+    assert said in asyncio.run(skills.handle(text, "d")).say
+    assert skills.abilities() == {"weather"}
+
+
+def test_a_node_with_skills_off_says_so(monkeypatch):
+    monkeypatch.setenv("NODE_SKILLS", "off")
+    assert "can't check the weather" in asyncio.run(skills.handle("what's the weather", "d")).say

@@ -592,11 +592,11 @@ class BeamSession:
                 if agents.small_prompt_wanted():
                     system = agents.RABBLE_SYSTEM_SMALL + VOICE_PROMPT + facts.prompt_lines(text)
                 else:
-                    system = agents.rabble_system_prompt("default", "fast") + VOICE_PROMPT
+                    system = agents.rabble_system_prompt("default", "fast", question=text) + VOICE_PROMPT
                 chain = self.turn_chain()
             # a node's own abilities (timers, weather, lookups): an answer, or something to answer from
             found = skills.NOTHING
-            if not lang and skills.enabled():
+            if not lang:
                 found = await skills.handle(text, self.history_key())
                 system += found.context
 

@@ -43,7 +43,9 @@ LINE_LIMIT = 64 * 1024 * 1024
 TOOLS = "read,grep,find,ls,edit,write"
 # facts about RaBbLE, read when asked rather than carried in every prompt (server/facts.md)
 FACTS = Path(__file__).resolve().parent.parent / "server" / "facts.md"
-ABOUT_LINE = f"You are RaBbLE. For any question about RaBbLE or yourself, read {FACTS} first and answer from it."
+ABOUT_LINE = (f"You are RaBbLE, made by Mark McConachie. For any question about RaBbLE, its parts or yourself, read "
+              f"{FACTS} first and answer from it; never invent such facts. Stop when the answer is given: "
+              "no closing offer or follow-up question.")
 # pi's tool names as the face and the trust rules know them (Claude Code's names)
 NAMES = {"read": "Read", "grep": "Grep", "find": "Glob", "ls": "Glob", "edit": "Edit", "write": "Write"}
 EDITS = {"Edit", "Write"}

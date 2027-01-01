@@ -182,8 +182,18 @@ class SessionMessageRequest(BaseModel):
     model_tier: str = "auto"
 
 
-def build_session_prompt(user: dict, workflow_type: str = "default", model_tier: str = "medium") -> str:
-    base = agents.rabble_system_prompt(workflow_type, model_tier)
+def _last_question(messages: list[dict]) -> str:
+    """The newest thing the person typed, for looking facts up; "" when it is not plain text."""
+    for message in reversed(messages):
+        if message.get("role") == "user":
+            content = message.get("content")
+            return content if isinstance(content, str) else ""
+    return ""
+
+
+def build_session_prompt(user: dict, workflow_type: str = "default", model_tier: str = "medium",
+                         question: str = "") -> str:
+    base = agents.rabble_system_prompt(workflow_type, model_tier, question=question)
     intention = user.get("intention", "")
     handle = user.get("handle", "")
     if intention:
@@ -335,7 +345,7 @@ async def chat(
         keep_to = req.conversation_id
 
     user_profile = _load_user_profile(user)
-    system_prompt = agents.rabble_system_prompt(wf_type, routed_tier)
+    system_prompt = agents.rabble_system_prompt(wf_type, routed_tier, question=_last_question(req.messages))
     logger.info("chat user=%s tier=%s wf=%s", user_id, routed_tier, wf_type)
     audit.log(user_id=user_id, action="chat", tier=routed_tier, workflow_type=wf_type, status=0)
 
@@ -395,7 +405,7 @@ async def chat_complete(
     usage.check(user, "turn")
 
     user_profile = _load_user_profile(user)
-    system_prompt = agents.rabble_system_prompt(wf_type, routed_tier)
+    system_prompt = agents.rabble_system_prompt(wf_type, routed_tier, question=_last_question(req.messages))
     sink: dict = {}
     t0 = time.monotonic()
     try:
@@ -611,7 +621,7 @@ async def session_message(
     history = [{"role": m.role, "content": m.content} for m in rec.messages]
     history.append({"role": "user", "content": req.content})
 
-    system_prompt = build_session_prompt(user_profile, model_tier=routed_tier)
+    system_prompt = build_session_prompt(user_profile, model_tier=routed_tier, question=req.content)
     audit.log(user_id=user_id, action="session_message", tier=routed_tier, status=0)
 
     chat_history = await _resolve_tools(history, system_prompt, routed_tier, user_profile)

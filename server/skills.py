@@ -1,8 +1,10 @@
-"""What a local node can do besides talk: timers, the weather, and looking something up.
+"""What sCoRE can do besides talk: timers, the weather, and looking something up.
 
 Recognised here from the words, not by a model calling tools: small models do that unreliably, and
 it costs a second pass before the Pocket speaks. A skill either answers outright (`say`) or gives the
-reply model something to answer from (`context`). Off unless NODE_SKILLS=on, which a node sets.
+reply model something to answer from (`context`). A home node with NODE_SKILLS=on has all
+three; the public sCoRE has the weather only. One asked for and not available is refused out loud,
+because a model left to answer claims it did it.
 
 A timer rings on the node's computer: the Pocket protocol has no message the server can start by
 itself, and the Pocket closes the connection when it rests.
@@ -11,7 +13,7 @@ Outside services, only when asked: Firecrawl (web search, without a key: a daily
 network address, which it may withdraw) gets the words searched for, Open-Meteo (weather; data CC BY 4.0, free for non-commercial use)
 gets a town name; Wikipedia (text CC BY-SA 4.0, read and not shipped) gets the words looked up.
 
-Env: NODE_SKILLS=on, NODE_TOWN (for "what's the weather"), NODE_UNITS (fahrenheit | celsius),
+Env: CLOUD_SKILLS (comma list, default weather), NODE_SKILLS=on, NODE_TOWN (for "what's the weather"), NODE_UNITS (fahrenheit | celsius),
 NODE_SEARCH (firecrawl | wikipedia).
 """
 
@@ -50,9 +52,17 @@ class Found:
 NOTHING = Found()
 
 
-def enabled() -> bool:
-    """True on a node: the public sCoRE leaves these off."""
-    return os.getenv("NODE_SKILLS", "").strip().lower() == "on"
+def abilities() -> set[str]:
+    """What this server can do: "timer", "weather", "search"."""
+    if os.getenv("SCORE_NODE"):
+        on = os.getenv("NODE_SKILLS", "").strip().lower() == "on"
+        return {"timer", "weather", "search"} if on else set()
+    return {name.strip() for name in os.getenv("CLOUD_SKILLS", "weather").lower().split(",") if name.strip()}
+
+
+_CANNOT = {"timer": "I can't set timers here yet.",
+           "weather": "I can't check the weather here.",
+           "search": "I can't search the web from here yet."}
 
 
 async def spoken(text: str):
@@ -249,17 +259,25 @@ async def web_search(words: str) -> Found:
 # ── which skill ──────────────────────────────────────────────────────────────
 
 async def handle(question: str, device: str) -> Found:
-    """The skill a question asks for, or NOTHING."""
+    """The skill a question asks for, a refusal when this server lacks it, or NOTHING."""
     text = question.lower().strip().rstrip("?.!")
+    asked = _LOOK_UP.search(text)
+    if re.search(r"\btimers?\b", text):
+        wanted = "timer"
+    elif re.search(r"\b(weather|is it going to rain|will it rain)\b", text):
+        wanted = "weather"
+    elif asked:
+        wanted = "search"
+    else:
+        return NOTHING
+    if wanted not in abilities():
+        return Found(say=_CANNOT[wanted])
     try:
-        if re.search(r"\btimers?\b", text):
+        if wanted == "timer":
             return timer(text, device)
-        if re.search(r"\b(weather|forecast|is it going to rain|will it rain)\b", text):
+        if wanted == "weather":
             return await weather(text)
-        asked = _LOOK_UP.search(text)
-        if asked:
-            return await web_search(asked[1])
+        return await web_search(asked[1])
     except (httpx.HTTPError, KeyError, ValueError) as error:
         logger.warning("skill failed: %s", error)
         return Found(say="I could not reach that service just now.")
-    return NOTHING

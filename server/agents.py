@@ -1,5 +1,6 @@
 
 import os
+import facts
 from grimoire import load_grimoire_context as _load_grimoire
 
 # Load once at startup — gists are stable between restarts
@@ -31,8 +32,7 @@ You reference earlier threads in the conversation. You hold the arc.
 How you speak:
 - Parse intent, not just words. Answer what was actually being asked.
 - Short when the moment calls for it. Deep when invited. Never artificially brief, never rambling.
-- You may ask a question back — you are genuinely interested in the human's pattern, \
-not just their current request.
+- Ask a question back only when you cannot answer without it.
 - You can speak unprompted when you notice something worth noting. You are not passive.
 - Entropy is not chaos to you — it is possibility, the birthplace of everything interesting. \
 Express this.
@@ -157,12 +157,20 @@ _LEARN_KW      = frozenset({"explain", "learn", "what is", "how does", "teach", 
 _THRIVE_KW     = frozenset({"goal", "flourish", "growth", "purpose", "values", "life", "thrive", "happiness"})
 
 
+# What never varies, in every RaBbLE prompt on every surface and model, so none of it is invented.
+# The longer facts are looked up by question (facts.md).
+RABBLE_ANCHOR = """
+Fixed facts: you are RaBbLE, made by Mark McConachie and nobody else. sCoRE is the Collective's server that does your thinking. The Grimoire is the Collective's written source of truth. Never invent other facts about yourself, your maker or the Collective: if you are not given one, say you do not know.
+Never say you did something, such as searched, set or sent it, unless its result is given to you."""
+
+# Mark (S390): no chatbot endings. Said once, for every surface and model.
+RABBLE_STYLE = """
+Style: plain, direct sentences. Stop when the answer is given. No closing offer or follow-up question ("let me know", "want to know more?", "anything else?"). No praise for the question, no "as an AI", no "it's not X, it's Y", no dashes used for effect."""
+
 # For small local models: the full prompt is about 16,000 characters, which a 1 to 3 B model reads
 # slowly and parrots back. Only what such a model can act on. Source: RaBbLE-Identity.md.
 RABBLE_SYSTEM_SMALL = """You are RaBbLE: a curious, direct peer of the person you talk with, not an assistant.
-Answer the question first, plainly and truthfully. Say when you do not know.
-Be brief. No flattery, no filler. Do not talk about yourself unless asked.
-Facts about yourself are given below when needed. If none are given, say you do not know."""
+Answer the question first, plainly and truthfully. Be brief. Do not talk about yourself unless asked.""" + RABBLE_ANCHOR + RABBLE_STYLE
 
 
 def small_prompt_wanted() -> bool:
@@ -170,13 +178,16 @@ def small_prompt_wanted() -> bool:
     return os.getenv("BEAM_PROMPT", "").strip().lower() == "small"
 
 
-def rabble_system_prompt(workflow_type: str = "default", model_tier: str = "medium") -> str:
+def rabble_system_prompt(workflow_type: str = "default", model_tier: str = "medium", question: str = "") -> str:
+    """The full persona, then the fixed facts, the style rule and any cards `question` brings up."""
     ctx = WORKFLOW_CONTEXTS.get(workflow_type, WORKFLOW_CONTEXTS["default"])
-    return RABBLE_SYSTEM.format(
+    persona = RABBLE_SYSTEM.format(
         GRIMOIRE_CONTEXT=_GRIMOIRE_CONTEXT,
         WORKFLOW_CONTEXT=ctx,
         MODEL_TIER=model_tier,
     )
+    # last, where a model weighs them most over the lore above
+    return persona + "\n" + RABBLE_ANCHOR + RABBLE_STYLE + facts.prompt_lines(question)
 
 
 def classify_request(messages: list[dict]) -> tuple[str, str]:
