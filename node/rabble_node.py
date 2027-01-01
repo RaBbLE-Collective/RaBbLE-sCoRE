@@ -309,7 +309,7 @@ def start(model_name: str | None) -> None:
         raise SystemExit(f"model not downloaded: run `rabble_node.py pull {model['name']}`")
     llama = [str(llama_server(settings["backend"])), "-m", str(models / model["files"][0]["file"]),
              "--alias", model["name"], "--host", "127.0.0.1", "--port", str(LLAMA_PORT),
-             "--jinja", "--reasoning", "off", "--ctx-size", str(model["preset"]["ctx-size"])]
+             "--jinja", "--reasoning", model["reasoning"], "--ctx-size", str(model["preset"]["ctx-size"])]
     if "mmproj" in model["preset"]:
         llama += ["--mmproj", str(models / model["preset"]["mmproj"])]
     # on the CPU, so the GPU stays free for the language model
