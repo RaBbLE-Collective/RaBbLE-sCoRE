@@ -67,8 +67,11 @@ async def main() -> None:
     from orchestra import pi_backend
 
     proof = WORK / "proof.txt"
-    for decision, should_exist in (("deny", False), ("allow_once", True)):
-        session = pi_backend.PiBackend(WORK, model="local:auto")
+    for harness, decision, should_exist in (("pi", "deny", False), ("pi", "allow_once", True),
+                                            ("rabble", "deny", False), ("rabble", "allow_once", True)):
+        os.environ["RABBLE_LOCAL_HARNESS"] = harness
+        proof.unlink(missing_ok=True)
+        session = pi_backend.session(WORK, model="local:auto")
         await session.start()
         await session.send("make a proof file")
 
@@ -85,11 +88,11 @@ async def main() -> None:
         await asyncio.wait_for(turn(), TURN_S)
         await session.close()
         assert proof.exists() == should_exist, f"{decision}: file exists is {proof.exists()}"
-        print(f"ok: {decision}")
+        print(f"ok: {harness} {decision}")
 
     from ui.app import RabbleApp
     from ui.prefs import Settings
-    app = RabbleApp(lambda resume, cont: pi_backend.PiBackend(WORK, model="local:auto"), cwd=str(WORK),
+    app = RabbleApp(lambda resume, cont: pi_backend.session(WORK, model="local:auto"), cwd=str(WORK),
                     resume=None, continue_=False, settings=Settings.load())
     async with app.run_test() as pilot:
         await pilot.pause(5)

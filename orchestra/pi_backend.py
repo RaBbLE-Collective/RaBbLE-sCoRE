@@ -88,10 +88,17 @@ def pi_command() -> list[str]:
 
 
 def serves(model: str | None) -> bool:
-    """True when a session for this model should be a pi session."""
-    if not local_models.is_local(model) or os.environ.get("RABBLE_LOCAL_HARNESS") == "claude":
-        return False
-    return pi_program() is not None
+    """True when a session for this model runs on a local loop (pi or our own), not on Claude Code."""
+    return local_models.is_local(model) and os.environ.get("RABBLE_LOCAL_HARNESS") != "claude"
+
+
+def session(cwd: str | Path, *, model: str, entropy: Entropy | None = None) -> "PiBackend":
+    """A local session on the chosen loop: `pi` when it is installed, unless RABBLE_LOCAL_HARNESS
+    is `rabble`; our own loop (native.py) otherwise."""
+    if os.environ.get("RABBLE_LOCAL_HARNESS") == "rabble" or pi_program() is None:
+        from . import native   # imported here: native builds on this module
+        return native.NativeBackend(cwd, model=model, entropy=entropy)
+    return PiBackend(cwd, model=model, entropy=entropy)
 
 
 def claude_shape(tool: str, tool_input: dict[str, Any]) -> tuple[str, dict[str, Any]]:
@@ -259,18 +266,22 @@ class PiBackend(_Queued):
         tier, text, decided_by = await asyncio.to_thread(router.choose, text, self._tier, self._routes)
         self._tier = tier
         model = self._routes[tier]
-        self._switched = asyncio.get_running_loop().create_future()
-        await self._tell({"type": "set_model", "provider": "local", "modelId": model})
-        try:
-            failure = await asyncio.wait_for(self._switched, SWITCH_TIMEOUT_S)
-        except TimeoutError:
-            failure = "pi did not confirm the switch"
+        failure = await self._switch(model)
         if failure:
             self.emit(ev.Error(f"could not switch to {model}: {failure}"))
         else:
             self.emit(ev.ModelUsed(model))
             self.emit(ev.Narration(ev.LEAD, f"{tier}: {model} (chosen by {decided_by})"))
         return text
+
+    async def _switch(self, model: str) -> str | None:
+        """Tell `pi` to change model; None once it has, else why not."""
+        self._switched = asyncio.get_running_loop().create_future()
+        await self._tell({"type": "set_model", "provider": "local", "modelId": model})
+        try:
+            return await asyncio.wait_for(self._switched, SWITCH_TIMEOUT_S)
+        except TimeoutError:
+            return "pi did not confirm the switch"
 
     async def interrupt(self) -> None:
         """Refuse open asks, drop queued messages and abort the turn."""
@@ -340,10 +351,14 @@ class PiBackend(_Queued):
     async def _decide(self, request_id: str, call: dict[str, Any]) -> None:
         """Answer one gate question, asking the Observer unless the call passes on its own."""
         tool, tool_input = claude_shape(call["tool"], call.get("input") or {})
+        approved = await self._permit(str(call.get("id") or request_id), tool, tool_input)
+        with contextlib.suppress(RuntimeError, ConnectionError):
+            await self._tell({"type": "extension_ui_response", "id": request_id, "confirmed": approved})
+
+    async def _permit(self, ask_id: str, tool: str, tool_input: dict[str, Any]) -> bool:
+        """Whether one call may run: by itself when harmless, else by the Observer's answer."""
         if self.passes(tool, tool_input):
-            await self._tell({"type": "extension_ui_response", "id": request_id, "confirmed": True})
-            return
-        ask_id = str(call.get("id") or request_id)
+            return True
         future = asyncio.get_running_loop().create_future()
         self.permissions.waiting[ask_id] = future
         self.emit(ev.PermissionAsk(ask_id, ev.LEAD, tool, tool_input, description="local model, untrusted session"))
@@ -355,8 +370,7 @@ class PiBackend(_Queued):
         approved = reply.decision != "deny"
         if reply.decision == "allow_session" and tool != "Bash":
             self._allowed_tools.add(tool)
-        with contextlib.suppress(RuntimeError, ConnectionError):
-            await self._tell({"type": "extension_ui_response", "id": request_id, "confirmed": approved})
+        return approved
 
     def _deny_all(self) -> None:
         """Refuse every open question, so nothing is left waiting."""

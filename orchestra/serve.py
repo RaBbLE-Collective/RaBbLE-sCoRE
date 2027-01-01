@@ -765,9 +765,9 @@ def claude_factory() -> BackendFactory:
             agents = build_agents(personas) if crew else None
         except Exception as e:
             sys.stderr.write(f"orchestra.serve: no lead persona ({e}); starting plain\n")
-        model = local_models.default_model(p.get("model"), pi_backend.pi_program() is not None)
-        if pi_backend.serves(model):   # a local model runs on pi's short loop, not Claude Code's
-            return pi_backend.PiBackend(cwd, model=model)
+        model = local_models.default_model(p.get("model"), True)
+        if pi_backend.serves(model):   # a local model runs on a short local loop, not Claude Code's
+            return pi_backend.session(cwd, model=model)
         return ClaudeCodeBackend(cwd, append=lead, agents=agents, model=p.get("model"), permission_mode=p.get("mode"),
                                  resume=p.get("resume"), continue_conversation=p.get("continue") is True,
                                  trust_override=p.get("trust"),

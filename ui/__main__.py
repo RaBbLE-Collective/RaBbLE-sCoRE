@@ -63,9 +63,9 @@ def main(argv=None) -> int:
             if personas is not None:
                 lead = build_ui_lead_prompt(personas, grimoire, settings.crew)
                 agents = build_agents(personas) if settings.crew else None
-            model = local_models.default_model(settings.model, pi_backend.pi_program() is not None)
-            if pi_backend.serves(model):   # a local model runs on pi's short loop
-                return pi_backend.PiBackend(cwd, model=model, entropy=settings.carry)
+            model = local_models.default_model(settings.model, True)
+            if pi_backend.serves(model):   # a local model runs on a short local loop
+                return pi_backend.session(cwd, model=model, entropy=settings.carry)
             return ClaudeCodeBackend(cwd, append=lead, agents=agents, model=settings.model,
                                      permission_mode=settings.mode, resume=resume, continue_conversation=cont,
                                      trust_override=settings.trust, entropy=settings.carry, engine=engine)
