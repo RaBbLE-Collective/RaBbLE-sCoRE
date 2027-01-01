@@ -5,13 +5,13 @@ epoch: 0 (Echo 0) | Episode 1 Genesis | version: 0.1.1 (root VERSION file) | sta
 ```
 
 RaBbLE-sCoRE is the coordination server of the RaBbLE Collective.
-Intent → decompose → delegate → result. No execution surface of its own.
+The web API, the engine behind `rabble`, the Crew adapter and the local node.
 
 ---
 
 ## What Is Done
 
-The first sessions (the delegation shell, the server merge) and their lessons: `../RaBbLE-Grimoire/RaBbLE-sCoRE/RaBbLE-sCoRE-Context-History.md`. Two that still bind: dispatch runs `claude -p < prompt_file`, and agents run from a temp directory because a project's `settings.json` applies to every session started in it.
+The first sessions (the delegation shell, the server merge) and their lessons: `../RaBbLE-Grimoire/RaBbLE-sCoRE/RaBbLE-sCoRE-Context-History.md`. One that still binds: a project's `settings.json` applies to every session started in it.
 
 ### The Beam — RaBbLE-Pocket's voice (S243)
 
@@ -40,7 +40,7 @@ Render's disk is ephemeral, so users and invites moved from JSON files to sqlite
 
 ### The Crew — `rabble` wraps Claude Code (S273)
 
-`crew/rabble.py` (+ `scripts/rabble`, linked to `~/.local/bin/rabble` by RaBbLE-OS `layerctl apply claude-code`) opens an interactive Claude Code session as **RaBbLE**, lead of the Crew, with the eight organs (GoBbLE, QuiBbLE, CoBbLE, CrumBbLE, NiBbLE, the Archivist, BaBbLE, DaBbLE) available as agent-team teammates. Persona specs are canonical in `RaBbLE-Grimoire/RaBbLE/Crew/`; this repo holds only the Claude Code adapter. Run it from the Collective root, never from inside this repo (`.claude/settings.json` here blocks Bash and Agent). Design: `RaBbLE-Grimoire/RaBbLE-sCoRE/RaBbLE-sCoRE-Crew.md`. Positional `rabble "msg"` stays reserved for L-09.
+`crew/rabble.py` (+ `scripts/rabble`, linked to `~/.local/bin/rabble` by RaBbLE-OS `layerctl apply claude-code`) opens an interactive Claude Code session as **RaBbLE**, lead of the Crew, with the eight organs (GoBbLE, QuiBbLE, CoBbLE, CrumBbLE, NiBbLE, the Archivist, BaBbLE, DaBbLE) available as agent-team teammates. Persona specs are canonical in `RaBbLE-Grimoire/RaBbLE/Crew/`; this repo holds only the Claude Code adapter. Run it from the Collective root. Design: `RaBbLE-Grimoire/RaBbLE-sCoRE/RaBbLE-sCoRE-Crew.md`. Positional `rabble "msg"` stays reserved for L-09.
 
 ## What Is Not Done Yet
 
@@ -60,48 +60,21 @@ Render's disk is ephemeral, so users and invites moved from JSON files to sqlite
 
 | Item | Notes |
 |---|---|
-| Full coordination loop E2E verified | RaBbLE shell built; execution round-trip needs clean test run |
-| Memory agent wired into sCoRE decisions | sCoRE reads `memory/patterns/` before delegating |
-| `start-rabble.sh` lifecycle for all agent sessions | memory/search/execution start/stop |
-| Context snapshots written by sCoRE | `memory/context-snapshots/` currently empty |
-| Server routes → task pipeline | Wire `/api/v1/chat` through sCoRE's file-based dispatch |
-| GitHub remote + CI | Deferred |
+| CI | Tests run on push (S392) |
 
 ---
 
 ## How to Run RaBbLE
 
-```bash
-cd RaBbLE-sCoRE
-bash scripts/rabble-shell.sh
-```
-
-That's it. The shell auto-starts dispatch, warms up sCoRE, and drops you into the REPL.
-
-### Alternatively, full session suite:
-
-```bash
-bash scripts/start-rabble.sh
-tmux attach -t rabble-score
-```
-
-### Health check:
-
-```bash
-bash scripts/status.sh
-```
+`rabble` from the Collective root. The server: see the Beam section above.
 
 ---
 
 ## Reading Order for a New Session
 
-1. This file (`CONTEXT.md`) — you are here
-2. `AGENT.md` — rules and workspace map
-3. `agents/score.md` — sCoRE identity (what RaBbLE IS internally)
-4. `CLAUDE.md` — how sCoRE identity is injected into the session
-5. `../RaBbLE-Grimoire/RaBbLE-sCoRE/RaBbLE-sCoRE-Architecture.md` — system design
-6. `memory/patterns/dispatch-print-mode.md` — dispatch lesson (first breath)
-7. `memory/patterns/agent-isolation.md` — settings.json scope lesson
-8. `../RaBbLE-Grimoire/RaBbLE-sCoRE/RaBbLE-sCoRE-Roadmap.md` — milestones and trajectory
+1. This file
+2. `AGENT.md`: rules and workspace map
+3. `../RaBbLE-Grimoire/RaBbLE-sCoRE/RaBbLE-sCoRE-Architecture.md`
+4. `../RaBbLE-Grimoire/RaBbLE-sCoRE/RaBbLE-sCoRE-Roadmap.md`
 
 For Collective context: `../RaBbLE-Grimoire/RaBbLE-Agent/RaBbLE-Collective.md`

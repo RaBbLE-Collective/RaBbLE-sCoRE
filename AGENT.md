@@ -23,7 +23,7 @@ Before you finish: `python3 spells/rules-check.py <repo>` runs every check that 
 
 ## Job
 
-RaBbLE-sCoRE is the coordination engine of the RaBbLE Collective: Intent → decompose → delegate → result. It has no execution surface of its own; instead, it orchestrates LLM agents (Claude Code, Groq, OpenRouter) and tools via structured task delegation. sCoRE is NOT the visual renderer (that's NeBuLA) or the substrate (that's OS).
+RaBbLE-sCoRE is the coordination engine of the RaBbLE Collective: the web API, the engine behind `rabble` (models, tools, trust), the Crew adapter and the local node. It is NOT the visual renderer (that's NeBuLA) or the substrate (that's OS).
 
 ## Where Things Are
 
@@ -31,11 +31,10 @@ RaBbLE-sCoRE is the coordination engine of the RaBbLE Collective: Intent → dec
 |---|---|
 | `CONTEXT.md` | Current state, milestones, active work |
 | `node/` | A sCoRE node on your own computer: `python node/rabble_node.py setup`, then `start` (llama.cpp, Whisper, local voice; Windows via `install.ps1`) |
-| `agents/` | Agent identity definitions (score, memory, search, execution) |
-| `tasks/` | Pending/active/done/archive task queue |
-| `scripts/dispatch-watch.sh` | Task router and agent orchestrator |
-| `scripts/start-rabble.sh` | Bootstrap sCoRE session |
-| `memory/` | Context snapshots, patterns, agent logs |
+| `server/` | FastAPI service: chat, Beam, accounts, metering |
+| `orchestra/` | Engine: model backends, tool gating, trust |
+| `crew/` | `rabble`: the Crew on Claude Code |
+| `tui/`, `ui/` | Rust terminal UI and its Python fallback |
 | `grimoire/` | sCoRE-specific architecture and roadmap (linked from Grimoire) |
 
 ## Commits & Branches
@@ -59,25 +58,11 @@ bash ../RaBbLE-Grimoire/spells/end-session.sh <feature-slug> "<note>"
 
 ## Rules of this repo
 
-- **Delegation only:** sCoRE delegates to agents via task files (`tasks/pending/`), not by running code directly
-- **Agent isolation:** sCoRE's `.claude/settings.json` blocks direct Agent tool use — delegation is the only execution path
-- **Task format:** All agent work goes through `tasks/{pending,active,done,archive}` with structured YAML
-- **Memory:** Context snapshots in `memory/context-snapshots/` before complex task sequences
-- **Dispatch:** `scripts/dispatch-watch.sh` watches `tasks/pending/` and routes to agents
+- **The April 2026 file dispatcher is retired** (S392): an idea in the reliquary (`RaBbLE-Reliquary/RaBbLE-sCoRE-retired-S392/`), not the core.
+- A local `.claude/settings.json` from that design may still block Bash, web and Agent for a Claude session started here.
 
 ## Session Start
 
-1. `CONTEXT.md` — current state and active work
-2. `agents/score.md` — how sCoRE embodies itself (system prompt for sCoRE-as-entity)
-3. `../RaBbLE-Grimoire/RaBbLE-sCoRE/RaBbLE-sCoRE-Architecture.md` — delegation model, agent roster
-4. For Collective context → `../RaBbLE-Grimoire/RaBbLE-Agent/RaBbLE-Collective.md`
-
-## Internal: sCoRE System Prompt
-
-When an LLM agent runs *as* RaBbLE-sCoRE (not working *on* sCoRE code), it loads:
-
-```
-.claude/settings.json → includes system-prompt-sCoRE.md
-```
-
-This defines sCoRE's constraints (delegation-only execution, task files, agent routing). **It is NOT loaded when doing normal project work on sCoRE.**
+1. `CONTEXT.md`: current state and active work
+2. `../RaBbLE-Grimoire/RaBbLE-sCoRE/RaBbLE-sCoRE-Architecture.md`
+3. For Collective context: `../RaBbLE-Grimoire/RaBbLE-Agent/RaBbLE-Collective.md`
