@@ -123,7 +123,9 @@
       "min_vram_mib": 24000,
       "note": "The big reasoner. 33 GB download; on an 8 GB GPU it also needs 32 GB of RAM.",
       "preset": {
-        "ctx-size": 32768
+        "ctx-size": 32768,
+        "cache-ram": 0,
+        "spec-draft-n-max": 2
       },
       "files": [
         {

@@ -36,6 +36,14 @@ CONTEXT_TOKENS = 32768
 REPLY_TOKENS = 4096
 # preset names that can read pictures: the vision builds carry one of these
 SEES_IMAGES = ("-vl", "muse")
+# preset names whose chat template takes Qwen's enable_thinking switch. pi sends that switch only
+# for a model marked "reasoning" under thinkingFormat "qwen-chat-template"; unmarked, nothing is
+# sent and Qwen thinks without limit (S392: the sort task ended at the reply cap every time)
+THINKS_QWEN_STYLE = ("qwen",)
+# pi's thinking level for a session. "off": on the S392 sort task (5 tries each) thinking off was
+# right as often as thinking with a 1,024-token budget (mean 2.6 against 2.4 of 6) in 18 to 32 s
+# against 52 to 158 s; unbounded thinking never finished. Qwen's template has no levels between.
+THINKING_LEVEL = "off"
 # seconds for pi to start and for the gate to report
 START_TIMEOUT_S = 30
 # bytes: one JSON line can carry a whole tool result
@@ -132,11 +140,17 @@ class PiBackend(_Queued):
         folder = Path(state) / "RaBbLE" / "pi-agent"
         folder.mkdir(parents=True, exist_ok=True)
         names = local_models.served_names() or local_models.preset_names()
-        entries = [{"id": name, "name": name, "contextWindow": CONTEXT_TOKENS, "maxTokens": REPLY_TOKENS,
-                    "input": ["text", "image"] if any(mark in name for mark in SEES_IMAGES) else ["text"]}
-                   for name in names]
+        entries = []
+        for name in names:
+            entry = {"id": name, "name": name, "contextWindow": CONTEXT_TOKENS, "maxTokens": REPLY_TOKENS,
+                     "input": ["text", "image"] if any(mark in name for mark in SEES_IMAGES) else ["text"]}
+            if name.startswith(THINKS_QWEN_STYLE):
+                entry["reasoning"] = True
+            entries.append(entry)
+        # thinkingFormat applies only to the entries marked "reasoning" above
+        compat = {"supportsDeveloperRole": False, "thinkingFormat": "qwen-chat-template"}
         provider = {"baseUrl": local_models.server_url() + "/v1", "api": "openai-completions", "apiKey": "none",
-                    "compat": {"supportsDeveloperRole": False}, "models": entries}
+                    "compat": compat, "models": entries}
         (folder / "models.json").write_text(json.dumps({"providers": {"local": provider}}, indent=1))
         return folder
 
@@ -145,7 +159,7 @@ class PiBackend(_Queued):
         return [pi_program(), "--mode", "rpc", "--no-session", "--provider", "local",
                 "--model", local_models.wire_name(self.model), "--tools", TOOLS,
                 "--no-extensions", "-e", str(GATE), "--no-skills", "--no-context-files", "--no-prompt-templates",
-                "--append-system-prompt", ABOUT_LINE]
+                "--thinking", THINKING_LEVEL, "--append-system-prompt", ABOUT_LINE]
 
     async def start(self) -> None:
         """Start the model server and `pi`; raises if the gate does not report in START_TIMEOUT_S."""
