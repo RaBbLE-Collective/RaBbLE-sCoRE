@@ -60,8 +60,10 @@ DANGER = re.compile(
         age|sops|gpg\s+--(delete|decrypt)|
         eval|exec|source
     )(\s|$)|\s-(delete|exec|execdir|fprint\w*)(\s|$)""", re.X)
-SENSITIVE_PATH = re.compile(r"(^|/)(\.git|\.ssh|\.gnupg|\.aws|\.config/rabble)(/|$)|(^|/)\.env[^/]*$|(^|/)\.dev\.vars$|"
-                            r"(^|/)\.claude/(settings[^/]*\.json|hooks)|\.(pem|key)$|id_(rsa|ed25519)|credentials|secrets?\.", re.I)
+# both separators: on Windows the same private folders are written with backslashes
+SENSITIVE_PATH = re.compile(r"(^|[/\\])(\.git|\.ssh|\.gnupg|\.aws|\.config[/\\]rabble)([/\\]|$)|(^|[/\\])\.env[^/\\]*$|"
+                            r"(^|[/\\])\.dev\.vars$|(^|[/\\])\.claude[/\\](settings[^/\\]*\.json|hooks)|\.(pem|key)$|"
+                            r"id_(rsa|ed25519)|credentials|secrets?\.", re.I)
 
 
 def profile_for(model: str | None, override: str | None = None, entropy: float | None = None) -> str:

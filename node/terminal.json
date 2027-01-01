@@ -1,0 +1,40 @@
+{
+  "pi": "1.12.0",
+  "textual": "8.2.8",
+  "models": {
+    "ministral-3b": {
+      "licence": "Apache-2.0",
+      "files": [
+        {
+          "file": "Ministral-3-3B-Instruct-2512-Q4_K_M.gguf",
+          "size": 2147023008,
+          "sha256": "9ed150d4367e68df0ac8e1540f6ddc65b42d0ee26378329d1ecbca60f93fc5f8",
+          "url": "https://huggingface.co/mistralai/Ministral-3-3B-Instruct-2512-GGUF/resolve/eb599d408350ea2bb60452cb86be7c7b2fc28227/Ministral-3-3B-Instruct-2512-Q4_K_M.gguf"
+        }
+      ]
+    },
+    "qwen3.5-9b": {
+      "licence": "Apache-2.0",
+      "files": [
+        {
+          "file": "Qwen3.5-9B-Q4_K_M.gguf",
+          "size": 5680522464,
+          "sha256": "03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8",
+          "url": "https://huggingface.co/unsloth/Qwen3.5-9B-GGUF/resolve/main/Qwen3.5-9B-Q4_K_M.gguf"
+        }
+      ]
+    },
+    "qwen-bonsai-27b": {
+      "licence": "Apache-2.0",
+      "optional": "--big",
+      "files": [
+        {
+          "file": "Ternary-Bonsai-2.5-27B-Q2_0.gguf",
+          "size": 7673194848,
+          "sha256": "84496171ca79d4d33fb45612a2afd8303ec494baf916281023b7dc9cb3b3b9fa",
+          "url": "https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF/resolve/main/Ternary-Bonsai-2.5-27B-Q2_0.gguf"
+        }
+      ]
+    }
+  }
+}

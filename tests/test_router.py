@@ -2,12 +2,14 @@
 
 import asyncio
 import json
+from pathlib import Path
 
 import pytest
 
 from orchestra import local_models
 from orchestra import pi_backend
 from orchestra import router
+from orchestra import trust
 
 
 @pytest.fixture(autouse=True)
@@ -94,3 +96,27 @@ def test_without_claude_a_session_opens_on_the_routed_local_model(monkeypatch):
     assert local_models.default_model("sonnet", False) == "sonnet"
     monkeypatch.setattr(local_models, "claude_cli", lambda: "/usr/bin/claude")
     assert local_models.default_model("sonnet", True) == "sonnet"
+
+
+@pytest.mark.parametrize("path", [r"C:\Users\me\.ssh\config", r"C:\work\.env", r"C:\Users\me\.aws\config",
+                                  r"proj\.claude\settings.json", "/home/me/.ssh/config"])
+def test_private_paths_are_caught_with_either_separator(path):
+    """The same folders are private on Windows and Linux."""
+    assert trust.SENSITIVE_PATH.search(path)
+
+
+def test_a_javascript_pi_is_run_by_node(monkeypatch):
+    """No .cmd wrapper between the engine and pi."""
+    monkeypatch.setenv("RABBLE_PI", "/x/cli.js")
+    assert pi_backend.pi_command()[-1] == "/x/cli.js"
+    assert pi_backend.pi_command()[0].endswith("node")
+
+
+def test_a_small_gpu_keeps_the_small_model_on_the_cpu(tmp_path, monkeypatch):
+    """The Windows launcher's settings: 8 GiB leaves the GPU to the big model, 12 GiB holds both."""
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parent.parent / "node"))
+    import rabble_chat
+    assert "n-gpu-layers = 0" in rabble_chat.preset(8, tmp_path, False)
+    assert "n-gpu-layers = 0" not in rabble_chat.preset(12, tmp_path, False)
+    assert rabble_chat.BIG not in rabble_chat.preset(12, tmp_path, False)
+    assert rabble_chat.tiers(True)["code"] == rabble_chat.BIG

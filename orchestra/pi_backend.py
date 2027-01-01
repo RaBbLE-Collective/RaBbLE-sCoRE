@@ -78,6 +78,15 @@ def pi_program() -> str | None:
     return str(user_install) if user_install.is_file() else None
 
 
+def pi_command() -> list[str]:
+    """The words that start `pi`. A .js file is run by `node` itself: on Windows the installed
+    wrapper is a .cmd file, which would pass our arguments through the command shell."""
+    program = pi_program()
+    if program.endswith(".js"):
+        return [shutil.which("node") or "node", program]
+    return [program]
+
+
 def serves(model: str | None) -> bool:
     """True when a session for this model should be a pi session."""
     if not local_models.is_local(model) or os.environ.get("RABBLE_LOCAL_HARNESS") == "claude":
@@ -166,7 +175,7 @@ class PiBackend(_Queued):
 
     def command(self) -> list[str]:
         """The `pi` command line: RPC mode, our gate as its only extension, file tools only."""
-        return [pi_program(), "--mode", "rpc", "--no-session", "--provider", "local",
+        return [*pi_command(), "--mode", "rpc", "--no-session", "--provider", "local",
                 "--model", self._first_model(), "--tools", TOOLS,
                 "--no-extensions", "-e", str(GATE), "--no-skills", "--no-context-files", "--no-prompt-templates",
                 "--thinking", THINKING_LEVEL, "--append-system-prompt", ABOUT_LINE]
