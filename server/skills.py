@@ -190,7 +190,8 @@ async def weather(text: str) -> Found:
     """Now, and today's or tomorrow's high, low and chance of rain."""
     town = town_in(text)
     if not town:
-        return Found(say="Which town? You can also set one on the computer.")
+        ask = " You can also set one on the computer." if os.getenv("SCORE_NODE") else ""
+        return Found(say="Which town?" + ask)
     places = (await _get("https://geocoding-api.open-meteo.com/v1/search", {"name": town, "count": 1})).get("results")
     if not places:
         return Found(say=f"I could not find a town called {town}.")
