@@ -315,6 +315,7 @@ def start(model_name: str | None) -> None:
                                "--port", str(SCORE_PORT)], SERVER),
     ]
     env = server_env(settings)
+    env["BEAM_PROMPT"] = model["persona"]   # small models get a few lines of persona, not all of it
     env["NODE_TTS_PORT"] = str(TTS_PORT)
     env["NODE_TTS_ENGINE"], env["NODE_TTS_VOICE"] = settings["voice_engine"], settings["voice"]
     logs = home() / "logs"

@@ -587,7 +587,10 @@ class BeamSession:
             else:
                 history = _history.setdefault(self.history_key(), [])
                 messages = history + [{"role": "user", "content": text}]
-                system = agents.rabble_system_prompt("default", "fast") + VOICE_PROMPT
+                if agents.small_prompt_wanted():
+                    system = agents.RABBLE_SYSTEM_SMALL + VOICE_PROMPT
+                else:
+                    system = agents.rabble_system_prompt("default", "fast") + VOICE_PROMPT
                 chain = self.turn_chain()
 
             # Speech runs beside the writing: a queue of chunks, said in order.

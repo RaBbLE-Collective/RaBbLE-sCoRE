@@ -9,6 +9,7 @@ import time
 import httpx
 import pytest
 
+import agents
 import beam
 import devices
 import upstream_auth
@@ -283,3 +284,12 @@ def test_usage_limits_off_never_refuses(monkeypatch):
 ])
 def test_notes_are_not_speech(heard, kept):
     assert beam.spoken_words(heard.strip()) == kept
+
+
+def test_small_models_get_the_small_prompt(monkeypatch):
+    monkeypatch.delenv("BEAM_PROMPT", raising=False)
+    assert not agents.small_prompt_wanted()
+    monkeypatch.setenv("BEAM_PROMPT", "small")
+    assert agents.small_prompt_wanted()
+    assert len(agents.RABBLE_SYSTEM_SMALL) < 500   # characters: the point is to stay short
+    assert "RaBbLE" in agents.RABBLE_SYSTEM_SMALL

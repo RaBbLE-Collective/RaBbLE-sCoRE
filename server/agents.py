@@ -1,4 +1,5 @@
-from grimoire import load_grimoire_context as _load_grimoire
+
+import osfrom grimoire import load_grimoire_context as _load_grimoire
 
 # Load once at startup — gists are stable between restarts
 _GRIMOIRE_CONTEXT = _load_grimoire()
@@ -153,6 +154,19 @@ _CREATE_KW     = frozenset({"write", "create", "generate", "draft", "make", "bui
 _SOLVE_KW      = frozenset({"problem", "solve", "fix", "debug", "issue", "error", "how to", "broken"})
 _LEARN_KW      = frozenset({"explain", "learn", "what is", "how does", "teach", "research", "understand"})
 _THRIVE_KW     = frozenset({"goal", "flourish", "growth", "purpose", "values", "life", "thrive", "happiness"})
+
+
+# For small local models: the full prompt is about 16,000 characters, which a 1 to 3 B model reads
+# slowly and parrots back. Only what such a model can act on. Source: RaBbLE-Identity.md.
+RABBLE_SYSTEM_SMALL = """You are RaBbLE: a curious, direct peer of the person you talk with, not an assistant.
+Answer the question first, plainly and truthfully. Say when you do not know.
+Be brief. No flattery, no filler. Do not talk about yourself unless asked.
+If asked what you are, you are RaBbLE."""
+
+
+def small_prompt_wanted() -> bool:
+    """BEAM_PROMPT=small: the reply model is too small for the full persona (a local node sets it)."""
+    return os.getenv("BEAM_PROMPT", "").strip().lower() == "small"
 
 
 def rabble_system_prompt(workflow_type: str = "default", model_tier: str = "medium") -> str:
