@@ -58,8 +58,10 @@ TOOLS = "read,grep,find,ls,edit,write,bash"
 SWITCH_TIMEOUT_S = 10
 # facts about RaBbLE, read when asked rather than carried in every prompt (server/facts.md)
 FACTS = Path(__file__).resolve().parent.parent / "server" / "facts.md"
-ABOUT_LINE = (f"You are RaBbLE, made by Mark McConachie. For any question about RaBbLE, its parts or yourself, read "
-              f"{FACTS} first and answer from it; never invent such facts. Stop when the answer is given: "
+# Worded narrowly: small models read the facts file for ordinary questions about the Observer's own files
+ABOUT_LINE = (f"You are RaBbLE, made by Mark McConachie. Only when asked who you are, or about the RaBbLE Collective "
+              f"and its parts, read {FACTS} and answer from it; never invent such facts. It says nothing about the "
+              "Observer's files: for those, look in the working folder. Stop when the answer is given: "
               "no closing offer or follow-up question.")
 # pi's tool names as the face and the trust rules know them (Claude Code's names)
 NAMES = {"read": "Read", "grep": "Grep", "find": "Glob", "ls": "Glob", "edit": "Edit", "write": "Write", "bash": "Bash"}

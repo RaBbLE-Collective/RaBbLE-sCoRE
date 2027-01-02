@@ -35,6 +35,7 @@ from . import trust
 
 MAX_STEPS = 25              # model replies in one turn before the loop gives up
 MAX_SAME_CALL = 3           # the same call this many times in a turn means the model is going round
+MAX_DECLINED = 3            # declined calls in a turn, however they differ, before the loop gives up
 RESULT_CHARS = 12_000       # of one tool result shown to the model, about 3,400 tokens
 READ_LINES = 400            # lines one `read` returns unless the model asks for another range
 MATCH_LIMIT = 100           # lines `grep` or `find` returns
@@ -91,6 +92,7 @@ def system_prompt(cwd: str) -> str:
     return (f"{pi_backend.ABOUT_LINE}\n"
             f"You work on the Observer's computer ({platform.system()}) in the folder {cwd}. "
             "Use the tools to look before you answer about files or the system, and do not guess their contents. "
+            "For files use read, ls, find, grep, edit and write; use bash only to run a program. "
             "Make the smallest change that does the job, then say in one or two sentences what you did.")
 
 
@@ -292,6 +294,7 @@ class NativeBackend(pi_backend.PiBackend):
         self._turn: asyncio.Task | None = None
         self._stop = threading.Event()
         self._socket: list = []
+        self._declined = 0                   # calls refused in the turn in progress
 
     async def start(self) -> None:
         """Make sure the model server answers; there is no child process to start."""
@@ -352,6 +355,7 @@ class NativeBackend(pi_backend.PiBackend):
                 text = await self._route(text)
             self._messages.append({"role": "user", "content": text})
             seen: dict[str, int] = {}
+            self._declined = 0
             for _step in range(MAX_STEPS):
                 reply = await self._ask_model()
                 calls = reply["tool_calls"]
@@ -374,6 +378,10 @@ class NativeBackend(pi_backend.PiBackend):
                     self._messages.append({"role": "user", "content": "\n".join(self._steer)})
                     self._steer.clear()
                 elif not calls:
+                    break
+                if self._declined >= MAX_DECLINED:      # asking again and again is not taking no for an answer
+                    self.emit(ev.Error(f"stopped: {self._declined} calls were declined"))
+                    reason = "error"
                     break
                 if seen and max(seen.values()) >= MAX_SAME_CALL:
                     self.emit(ev.Error("stopped: the model repeated the same call"))
@@ -440,6 +448,7 @@ class NativeBackend(pi_backend.PiBackend):
         succeeded = False
         if not await self._permit(call["id"], tool, tool_input):
             result = DECLINED
+            self._declined += 1
         else:
             try:
                 if name == "bash":
