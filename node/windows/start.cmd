@@ -1,16 +1,12 @@
 @echo off
-rem start.cmd: open rabble in its own work folder, so a first try cannot touch other files.
+rem start.cmd: get anything missing, then open RaBbLE in the browser. Closing this window stops it.
 setlocal
-title rabble
-call "%~dp0env.cmd"
-set "WORK=%USERPROFILE%\RaBbLE-Work"
-if not exist "%WORK%" mkdir "%WORK%"
-
-if not defined PY (
-    echo Run "rabble setup" from the Start menu first.
+title RaBbLE (close this window to quit)
+set "PY=%~dp0..\..\..\python\python.exe"
+"%PY%" "%~dp0..\app_setup.py"
+if errorlevel 1 (
     pause
     exit /b 1
 )
-%PY% "%~dp0..\rabble_chat.py" start --folder "%WORK%"
-rem keep the window open when something failed, so the message can be read
+"%PY%" "%~dp0..\app_server.py"
 if errorlevel 1 pause

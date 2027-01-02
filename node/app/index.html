@@ -1,0 +1,43 @@
+<!doctype html>
+<!-- The local RaBbLE app's page: structure only. Colour, type and parts are Aether's (aether.css). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RaBbLE</title>
+<link rel="stylesheet" href="aether.css">
+<link rel="stylesheet" href="page.css">
+</head>
+<body>
+<header class="app-top">
+  <h1>RaBbLE</h1>
+  <span id="model-name"></span>
+  <span id="tps" hidden></span>
+  <button class="rabble-btn rabble-btn-ghost" id="new">New chat</button>
+  <button class="rabble-btn rabble-btn-ghost" id="gear" aria-haspopup="true" aria-expanded="false"><span class="rabble-icon rabble-icon-dial"></span> Settings</button>
+</header>
+<aside class="rabble-panel app-settings" id="settings" hidden>
+  <div class="rabble-menu" id="models"></div>
+  <span class="rabble-field-label">Memory for the conversation</span>
+  <div class="rabble-chips" id="contexts"></div>
+  <div class="rabble-chips">
+    <button class="rabble-chip" id="turbo"></button>
+    <button class="rabble-chip" id="show-tps">Show speed</button>
+  </div>
+  <p id="note"></p>
+</aside>
+<main class="rabble-chat app-chat" id="chat"></main>
+<section class="rabble-panel app-ask" id="ask" hidden>
+  <p>RaBbLE wants to run this. Allow it?</p>
+  <pre id="ask-what"></pre>
+  <button class="rabble-btn" id="deny">No</button>
+  <button class="rabble-btn rabble-btn-primary" id="allow">Yes, run it</button>
+</section>
+<form class="app-say" id="say">
+  <textarea class="rabble-input" id="text" rows="2" placeholder="Say something" aria-label="Your message"></textarea>
+  <button class="rabble-btn rabble-btn-primary" id="send">Send</button>
+  <button class="rabble-btn" id="stop" type="button" hidden>Stop</button>
+</form>
+<script src="app.js"></script>
+</body>
+</html>

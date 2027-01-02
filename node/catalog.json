@@ -1,0 +1,157 @@
+{
+  "about": "What the local app offers. Names are what a person reads; 'real' is shown on hover. Memory figures were measured on an RTX 4060 (8 GB) with q8_0 context memory, 2027-01-02; 'estimated' marks the rest.",
+  "turbo": {
+    "name": "Entropic Turbo",
+    "tip": "Speculative decoding: a small drafter guesses ahead and the model checks every guess."
+  },
+  "contexts": [
+    2048,
+    4096,
+    8192,
+    16384,
+    32768,
+    65536
+  ],
+  "reserve_mib": {
+    "windows": 1024,
+    "linux": 256
+  },
+  "models": {
+    "babble": {
+      "name": "BaBbLE",
+      "tier": "talk",
+      "real": "LFM3 1.7B (Q4_K_M), LFM Open License",
+      "says": "Fast, lively conversation. Can look things up in your work folder.",
+      "file": "LFM3-1.7B-Q4_K_M.gguf",
+      "limit": 262144,
+      "least": 2048,
+      "tools": "read",
+      "at_ctx": 32768,
+      "base_mib": 1630,
+      "per_1k_mib": 6,
+      "turbo_mib": 680,
+      "turbo_per_1k_mib": 1,
+      "measured": "1630 MiB without and 2308 with the drafter in the speed test; the growth with context is estimated",
+      "drafter": {
+        "file": "LFM3-1.7B-DFlash2-Q4_0.gguf",
+        "type": "draft-dflash2",
+        "n": 7,
+        "source": {
+          "url": "https://huggingface.co/LiquidAI/LFM3-1.7B-DFlash2-GGUF/resolve/d061c25fbbc1c516a1e0ff077e0195bf860d2277/LFM3-1.7B-DFlash2-Q4_0.gguf",
+          "size": 231948000,
+          "sha256": "21f902addbb3c402f022a63fc2b06f94393eccc091de3c9da7f61451ddd63707",
+          "licence": "LFM Open License 1.0"
+        }
+      },
+      "source": {
+        "url": "https://huggingface.co/LiquidAI/LFM3-1.7B-GGUF/resolve/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-Q4_K_M.gguf",
+        "size": 1099627808,
+        "sha256": "3793e1e6e2266919d6e015287221b41100175a98eddaba92e111aed3b05c93c4",
+        "licence": "LFM Open License 1.0"
+      }
+    },
+    "gobble": {
+      "name": "GoBbLE",
+      "tier": "talk",
+      "real": "Gemma 4 E4B (QAT Q4_0)",
+      "says": "Takes in documents and notes. Steady and plain in talk.",
+      "file": "gemma-4-E4B_q4_0-it.gguf",
+      "limit": 131072,
+      "least": 2048,
+      "tools": "read",
+      "at_ctx": 65536,
+      "base_mib": 3690,
+      "per_1k_mib": 13.6,
+      "turbo_mib": 200,
+      "turbo_per_1k_mib": 0,
+      "measured": "3890 MiB at 64k with the drafter; the split between model and drafter is estimated",
+      "drafter": {
+        "file": "gemma-4-E4B-it-MTP-Neon-R7Mel-fresh_cov.gguf",
+        "type": "draft-mtp",
+        "n": 5,
+        "source": {
+          "url": "https://huggingface.co/oneiron-dev/gemma-4-E4B-it-MTP-GGUF/resolve/25fbab09d37555c03b02f4bb71274948a488597d/gemma-4-E4B-it-MTP-Neon-R7Mel-fresh_cov.gguf",
+          "size": 75297856,
+          "sha256": "f73fb3c55ece62b91aeb701530734de3cf037127e7016e5be21f9303250714e0",
+          "licence": "Apache-2.0"
+        }
+      },
+      "source": {
+        "url": "https://huggingface.co/google/gemma-4-E4B-it-qat-q4_0-gguf/resolve/4b4a2c1d584be7264f87aac328a1bc739ce81b6c/gemma-4-E4B_q4_0-it.gguf",
+        "size": 5154941280,
+        "sha256": "676c35070db6dbe52f93e9c864ee0fba4eddea94b9c875d9cb10daff453fbaee",
+        "licence": "Apache-2.0"
+      },
+      "optional": true
+    },
+    "cobble": {
+      "name": "CoBbLE",
+      "tier": "agent",
+      "real": "Ornith 1.5 9B (Q4_K_M)",
+      "says": "Does jobs with tools. Slower to answer.",
+      "file": "Ornith-1.5-9B-Q4_K_M.gguf",
+      "limit": 262144,
+      "least": 8192,
+      "tools": "all",
+      "at_ctx": 32768,
+      "base_mib": 6450,
+      "per_1k_mib": 16.6,
+      "turbo_mib": 1058,
+      "turbo_per_1k_mib": 5.3,
+      "measured": "7508 MiB at 32k with the drafter; without it is estimated",
+      "drafter": {
+        "file": "Ornith-1.5-9B-DFlash-Q4_K_M.gguf",
+        "type": "draft-dflash",
+        "n": 7,
+        "source": {
+          "url": "https://huggingface.co/aminya/Ornith-1.5-9B-DFlash-GGUF/resolve/92f11ebd8f39903c8a5bbe1014c01aa20c8a0c01/Ornith-1.5-9B-DFlash-Q4_K_M.gguf",
+          "size": 765960480,
+          "sha256": "6e982d27fcc4f9f5fd9fa38f13cbfd067c5ef503d51dff9fd190223367ff7c0d",
+          "licence": "MIT"
+        }
+      },
+      "source": {
+        "url": "https://huggingface.co/ornith-ai/Ornith-1.5-9B-GGUF/resolve/abdd624b12ebf020b767fff532ff44fe552b28c3/Ornith-1.5-9B-Q4_K_M.gguf",
+        "size": 5780090816,
+        "sha256": "70c112196e0b7023803c9762752e46d29e612a92c83f995bc3ba1ceb07e8fab6",
+        "licence": "MIT"
+      }
+    }
+  },
+  "llama": {
+    "build": "b13895",
+    "licence": "MIT",
+    "platforms": {
+      "windows-cuda": [
+        {
+          "file": "llama-b13895-bin-win-cuda-12.4-x64.zip",
+          "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13895/llama-b13895-bin-win-cuda-12.4-x64.zip",
+          "size": 394650831,
+          "sha256": "a01e1f985126810ec4fa047671e15d94a0c329ab8982a23214714c0cf077388f"
+        },
+        {
+          "file": "cudart-llama-bin-win-cuda-12.4-x64.zip",
+          "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13895/cudart-llama-bin-win-cuda-12.4-x64.zip",
+          "size": 391443627,
+          "sha256": "8c79a9b226de4b3cacfd1f83d24f962d0773be79f1e7b75c6af4ded7e32ae1d6"
+        }
+      ],
+      "windows-vulkan": [
+        {
+          "file": "llama-b13895-bin-win-vulkan-x64.zip",
+          "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13895/llama-b13895-bin-win-vulkan-x64.zip",
+          "size": 31271768,
+          "sha256": "6ac73346eb5f5f1b561ea5e15e33f1db6199ea00d85c093d8ba399024a752c40"
+        }
+      ],
+      "windows-cpu": [
+        {
+          "file": "llama-b13895-bin-win-cpu-x64.zip",
+          "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13895/llama-b13895-bin-win-cpu-x64.zip",
+          "size": 27846400,
+          "sha256": "9e87a9f60fbe5dede619faf3e40b4926008b3c6f6c8e9438ec98ce192b1e9fe4"
+        }
+      ]
+    }
+  }
+}
