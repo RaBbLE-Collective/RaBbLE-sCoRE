@@ -9,6 +9,11 @@
 <link rel="stylesheet" href="page.css">
 </head>
 <body>
+<div class="app-boot" id="boot">
+  <canvas id="boot-face" aria-hidden="true"></canvas>
+  <h1 class="rabble-brand-flow">RaBbLE</h1>
+  <p id="boot-line" role="status">Waking.</p>
+</div>
 <header class="app-top">
   <h1>RaBbLE</h1>
   <span id="model-name"></span>
@@ -38,6 +43,8 @@
   <button class="rabble-btn rabble-btn-primary" id="send">Send</button>
   <button class="rabble-btn" id="stop" type="button" hidden>Stop</button>
 </form>
+<script src="nebula-face.js"></script>
+<script src="boot.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

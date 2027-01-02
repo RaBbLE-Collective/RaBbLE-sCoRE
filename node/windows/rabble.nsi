@@ -1,9 +1,17 @@
 ; rabble.nsi: the Windows installer for the local RaBbLE app. Built with NSIS (zlib licence):
-;   makensis /DSTAGE=<folder> /DOUTFILE=<exe> rabble.nsi
+;   makensis /DSTAGE=<folder> /DART=<folder> /DOUTFILE=<exe> rabble.nsi
 ; STAGE holds python\, RaBbLE-sCoRE\ and RaBbLE-Grimoire\, as node/windows/stage.py lays them out. Installs for this user only, no admin.
+; ART is RaBbLE-Aether/themes/windows-installer: the pictures NeBuLA draws and the colours from the palette.
 
 Unicode true
 !include "MUI2.nsh"
+!include "${ART}\colours.nsh"
+!define MUI_WELCOMEFINISHPAGE_BITMAP "${ART}\welcome.bmp"
+!define MUI_UNWELCOMEFINISHPAGE_BITMAP "${ART}\welcome.bmp"
+!define MUI_HEADERIMAGE
+!define MUI_HEADERIMAGE_RIGHT
+!define MUI_HEADERIMAGE_BITMAP "${ART}\header.bmp"
+!define MUI_HEADERIMAGE_UNBITMAP "${ART}\header.bmp"
 
 Name "RaBbLE"
 OutFile "${OUTFILE}"

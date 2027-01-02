@@ -18,6 +18,7 @@ function make(tag, properties = {}, ...children) {
   return element;
 }
 
+// Redraw the header and the settings menu from `state`, the last /api/state.
 function draw() {
   const { settings, models, turbo } = state;
   const model = models.find((m) => m.key === settings.model);
@@ -56,6 +57,7 @@ function draw() {
     : settings.context >= 8192 ? `It can read ${state.folder}, and cannot change anything.` : "";
 }
 
+// Ask the server for new settings (`wanted`: any of model, context, turbo, tps) and show what it accepted.
 async function change(wanted) {
   const switched = wanted.model && wanted.model !== state.settings.model;
   const reply = await (await call("/api/settings", wanted)).json();
@@ -82,6 +84,7 @@ function answer(allow) {
   ask();
 }
 
+// Put one line of a turn's stream on the page. `turn` holds the bubbles this turn is writing into.
 function show(event, turn) {
   if (event.type === "loading") turn.status.textContent = "Thinking";
   else if (event.type === "text" || event.type === "replace") {
@@ -97,6 +100,7 @@ function show(event, turn) {
   else if (event.type === "error") bubble("is-entity", event.text);
 }
 
+// Send the person's words and read the answer, one JSON object a line, until the turn ends.
 async function say(text) {
   bubble("is-user", text);
   const turn = { status: bubble("is-entity", "Loading the model"), said: null };
@@ -148,6 +152,7 @@ $("text").onkeydown = (event) => {
 };
 
 call("/api/state").then((response) => response.json()).then((reply) => {
+  window.rabbleBoot?.ready();
   if (reply.error) { bubble("is-entity", reply.error); return; }
   state = reply;
   draw();

@@ -44,7 +44,8 @@ LLAMA_PORT = 8091                # beside the terminal's 8081 and llama-router.s
 LOAD_TIMEOUT_S = 300             # a cold 6 GB model from a slow disk
 MAX_BODY = 1_000_000             # bytes: a pasted document, not a file upload
 PAGE_FILES = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
-              "/page.css": ("page.css", "text/css"), "/aether.css": ("aether.css", "text/css")}
+              "/page.css": ("page.css", "text/css"), "/aether.css": ("aether.css", "text/css"),
+              "/boot.js": ("boot.js", "text/javascript"), "/nebula-face.js": ("nebula-face.js", "text/javascript")}
 MAC_GPU_SHARE = 2 / 3             # a cautious estimate of what macOS lets the GPU hold; not measured here
 READ_TOOLS = ("read", "ls", "find", "grep")    # what the talk model may use: nothing that changes or runs
 TOOLS_FROM_CONTEXT = 8192      # tokens; below this the tool descriptions would crowd out the talk

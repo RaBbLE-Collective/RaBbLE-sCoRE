@@ -11,3 +11,9 @@ body { display: flex; flex-direction: column; height: 100vh; margin: 0; }
 .app-ask pre { white-space: pre-wrap; max-height: 30vh; overflow: auto; }
 .app-say { display: flex; gap: 0.5rem; padding: 1rem; }
 .app-say textarea { flex: 1; resize: vertical; }
+
+/* the boot sequence: the entity over its name, on the page's own ground, until the server answers */
+.app-boot { position: fixed; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center;
+            justify-content: center; gap: 1rem; background: var(--rabble-bg); transition: opacity 400ms; }
+.app-boot canvas { width: min(26rem, 80vw); aspect-ratio: 1 / 1.06; }   /* NeBuLA's FACE_FRAME */
+.app-boot.is-leaving { opacity: 0; pointer-events: none; }

@@ -16,9 +16,14 @@ def main() -> int:
     """Copy the code, the bundled Python and the Grimoire pages into the out folder."""
     out, python_zip, grimoire = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3])
     score = out / "RaBbLE-sCoRE"
-    skip = shutil.ignore_patterns("__pycache__", "*.pyc")
+    # the assets are built fresh below; the builder itself is not shipped
+    skip = shutil.ignore_patterns("__pycache__", "*.pyc", "aether.css", "nebula-face.js", "build_assets.py")
     for folder in ("node", "orchestra"):
         shutil.copytree(SCORE / folder, score / folder, ignore=skip)
+    # the style sheet and the face the page loads, built from the Aether and NeBuLA checkouts
+    sys.path.insert(0, str(SCORE / "node" / "app"))
+    import build_assets
+    build_assets.build(score / "node" / "app")
     (score / "server").mkdir()
     for name in SERVER_FILES:
         shutil.copy2(SCORE / "server" / name, score / "server" / name)

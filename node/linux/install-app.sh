@@ -16,6 +16,9 @@ for name in kitty foot alacritty; do
 done
 [[ -n "$terminal" ]] || { echo "install-app: no kitty, foot or alacritty found" >&2; exit 1; }
 
+# Aether's style sheet and NeBuLA's face are built here, from the checkouts beside this one
+python3 "$node/app/build_assets.py"
+
 mkdir -p "$(dirname "$entry")"
 cat > "$entry" <<DESKTOP
 [Desktop Entry]

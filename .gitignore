@@ -28,6 +28,10 @@ server/audit.jsonl
 # Node (if any tooling added)
 node_modules/
 
+# built from RaBbLE-Aether and RaBbLE-NeBuLA by node/app/build_assets.py
+node/app/aether.css
+node/app/nebula-face.js
+
 # Env
 .env
 .env.local
