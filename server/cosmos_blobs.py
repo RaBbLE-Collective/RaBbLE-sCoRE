@@ -16,7 +16,7 @@ disk is wiped on every deploy and must never be reported as a backup.
 
 Env:
   COSMOS_LOCAL_DIR     folder for a self-hosted node; used only when R2 is not configured
-  COSMOS_QUOTA_BYTES   stored bytes allowed per account (default 5 GiB)
+  COSMOS_QUOTA_BYTES   stored bytes allowed for a free account (default 25 MiB)
   COSMOS_QUOTA_PRO_BYTES  the same for a "pro" account (default 250 MiB)
 """
 
@@ -34,7 +34,8 @@ router = APIRouter(prefix="/api/v1/cosmos")
 
 AGE_HEADER = b"age-encryption.org/v1\n"
 MAX_BLOB_BYTES = 17 * 1024 * 1024          # the client's 16 MiB part plus age's overhead
-DEFAULT_QUOTA_BYTES = 5 * 1024 ** 3
+DEFAULT_QUOTA_BYTES = 25 * 1024 ** 2      # a free member: 100 of them fit in a quarter of R2's free 10 GB
+ADMIN_QUOTA_BYTES = 5 * 1024 ** 3         # the owner's own backups
 PRO_QUOTA_BYTES = 250 * 1024 ** 2          # Mark's first allowance for a paid member, to be tried and raised
 _NAME = re.compile(r"^[A-Za-z0-9_-]{8,80}$")
 _USER_ID = re.compile(r"^[A-Za-z0-9_-]{6,64}$")
@@ -62,6 +63,8 @@ def quota_for(tier: str) -> int:
     """Bytes an account of this tier may store."""
     if tier == "pro":
         return int(os.getenv("COSMOS_QUOTA_PRO_BYTES", str(PRO_QUOTA_BYTES)))
+    if tier == "admin":
+        return ADMIN_QUOTA_BYTES
     return int(os.getenv("COSMOS_QUOTA_BYTES", str(DEFAULT_QUOTA_BYTES)))
 
 

@@ -161,3 +161,11 @@ def test_pro_has_its_own_allowance_and_may_always_shrink(server_store, monkeypat
     monkeypatch.setenv("COSMOS_QUOTA_PRO_BYTES", "1")
     assert pro.put(url + "?replace=true", content=SEALED).status_code == 200
     assert cosmos_blobs.quota_for("pro") == 1
+
+
+def test_each_tier_gets_its_allowance(monkeypatch):
+    for name in ("COSMOS_QUOTA_BYTES", "COSMOS_QUOTA_PRO_BYTES"):
+        monkeypatch.delenv(name, raising=False)
+    assert cosmos_blobs.quota_for("free") == 25 * 1024 ** 2
+    assert cosmos_blobs.quota_for("pro") == 250 * 1024 ** 2
+    assert cosmos_blobs.quota_for("admin") == 5 * 1024 ** 3
