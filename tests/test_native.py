@@ -120,3 +120,37 @@ def test_trimming_empties_old_results_before_dropping_turns():
 def test_our_loop_serves_when_pi_is_missing(monkeypatch, box):
     monkeypatch.setattr(pi_backend, "pi_program", lambda: None)
     assert isinstance(pi_backend.session(box, model="local:lfm3"), native.NativeBackend)
+
+
+def test_a_reply_cut_off_at_the_limit_is_reported_by_stream(monkeypatch):
+    """finish_reason "length" must reach the loop, or a model that ran out of room looks finished."""
+    import io
+    import json
+    import threading
+
+    lines = [{"choices": [{"delta": {"reasoning_content": "hmm"}}]},
+             {"choices": [{"delta": {}, "finish_reason": "length"}]}]
+    body = b"".join(b"data: " + json.dumps(line).encode() + b"\n" for line in lines)
+
+    class Reply(io.BytesIO):
+        status = 200
+
+    class Connection:
+        """Stands in for the model server: accepts the request and plays the lines back."""
+        sock = None
+
+        def __init__(self, *_, **__):
+            pass
+
+        def request(self, *_):
+            pass
+
+        def getresponse(self):
+            return Reply(body)
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(native.http.client, "HTTPConnection", Connection)
+    reply = native.stream("http://127.0.0.1:1", {}, lambda *_: None, threading.Event(), [])
+    assert reply["cut_off"] and not reply["tool_calls"]

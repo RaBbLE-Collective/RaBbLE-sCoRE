@@ -36,6 +36,10 @@ from . import trust
 MAX_STEPS = 25              # model replies in one turn before the loop gives up
 MAX_SAME_CALL = 3           # the same call this many times in a turn means the model is going round
 MAX_DECLINED = 3            # declined calls in a turn, however they differ, before the loop gives up
+MAX_CUT_OFF = 1             # times in a turn a reply that hit the length limit is asked for again
+# said to a model that spent its whole reply without calling a tool or finishing
+GO_ON = ("Your reply reached the length limit before you finished. Think less and act now: make the next "
+         "tool call, or answer in a few words.")
 RESULT_CHARS = 12_000       # of one tool result shown to the model, about 3,400 tokens
 READ_LINES = 400            # lines one `read` returns unless the model asks for another range
 MATCH_LIMIT = 100           # lines `grep` or `find` returns
@@ -242,11 +246,11 @@ def close_calls(messages: list[dict]) -> None:
 
 def stream(url: str, body: dict, on_delta, stop: threading.Event, holder: list) -> dict:
     """Send one completion request and read it as it arrives. Blocks, so it runs in a thread.
-    on_delta(kind, text) gets "text" and "thinking" pieces. Returns {content, tool_calls, tokens}.
+    on_delta(kind, text) gets "text" and "thinking" pieces. Returns {content, tool_calls, tokens, cut_off}.
     `holder` receives the socket, which interrupt() shuts to end the wait."""
     address = urllib.parse.urlsplit(url)
     connection = http.client.HTTPConnection(address.hostname, address.port or 80, timeout=REQUEST_S)
-    content, calls, tokens = [], {}, None
+    content, calls, tokens, finish = [], {}, None, None
     try:
         connection.request("POST", "/v1/chat/completions", json.dumps(body), {"Content-Type": "application/json"})
         holder[:] = [connection.sock]
@@ -264,6 +268,7 @@ def stream(url: str, body: dict, on_delta, stop: threading.Event, holder: list) 
                 raise RuntimeError(str(chunk["error"].get("message") or chunk["error"]))
             tokens = (chunk.get("usage") or {}).get("total_tokens") or tokens
             for choice in chunk.get("choices") or []:
+                finish = choice.get("finish_reason") or finish    # "length": cut off by max_tokens
                 delta = choice.get("delta") or {}
                 if delta.get("reasoning_content"):
                     on_delta("thinking", delta["reasoning_content"])
@@ -278,7 +283,8 @@ def stream(url: str, body: dict, on_delta, stop: threading.Event, holder: list) 
                     call["arguments"] += function.get("arguments") or ""
     finally:
         connection.close()
-    return {"content": "".join(content), "tool_calls": [calls[index] for index in sorted(calls)], "tokens": tokens}
+    return {"content": "".join(content), "tool_calls": [calls[index] for index in sorted(calls)], "tokens": tokens,
+            "cut_off": finish == "length"}
 
 
 class NativeBackend(pi_backend.PiBackend):
@@ -356,6 +362,7 @@ class NativeBackend(pi_backend.PiBackend):
             self._messages.append({"role": "user", "content": text})
             seen: dict[str, int] = {}
             self._declined = 0
+            cut_off = 0
             for _step in range(MAX_STEPS):
                 reply = await self._ask_model()
                 calls = reply["tool_calls"]
@@ -374,6 +381,14 @@ class NativeBackend(pi_backend.PiBackend):
                     seen[key] = seen.get(key, 0) + 1
                     self._messages.append({"role": "tool", "tool_call_id": call["id"],
                                            "content": await self._use(call)})
+                if reply.get("cut_off") and not calls:        # not an answer: silence here looks like success
+                    cut_off += 1
+                    if cut_off > MAX_CUT_OFF:
+                        self.emit(ev.Error("stopped: the model's replies kept reaching the length limit"))
+                        reason = "error"
+                        break
+                    self._messages.append({"role": "user", "content": GO_ON})
+                    continue
                 if self._steer:
                     self._messages.append({"role": "user", "content": "\n".join(self._steer)})
                     self._steer.clear()
