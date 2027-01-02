@@ -25,7 +25,6 @@ import sys
 import tarfile
 import time
 import urllib.request
-import venv
 import zipfile
 from pathlib import Path
 
@@ -229,6 +228,7 @@ def setup(backend: str | None, model: str | None) -> None:
     fetch(MANIFEST["whisper"]["vad"], home() / "models")
     print("Python packages")
     if not venv_python().is_file():
+        import venv     # here, not at the top: the app's bundled Windows Python has no venv module
         venv.create(home() / "venv", with_pip=True)
     wanted = home() / "requirements-node.txt"
     wanted.write_text(node_requirements())
