@@ -171,6 +171,9 @@ class App:
             data = catalog.CATALOG["models"][model["key"]]
             model["installed"] = (self.models / data["file"]).is_file() or not self.own_server
             model["drafter_installed"] = (self.models / data["drafter"]["file"]).is_file() or not self.own_server
+        # an optional model that was never downloaded is not offered: choosing it could only fail
+        menu = [model for model in menu
+                if model["installed"] or not catalog.CATALOG["models"][model["key"]].get("optional")]
         return {"settings": self.settings, "models": menu, "turbo": catalog.CATALOG["turbo"],
                 "card_mib": self.card, "folder": str(self.folder)}
 

@@ -116,3 +116,10 @@ def test_a_thought_is_taken_out_of_the_reply():
     assert app_server.answer_only("first try</think>the answer") == "the answer"
     assert app_server.answer_only("only this</think>") == "only this"
     assert app_server.answer_only("plain") == "plain"
+
+
+def test_an_optional_model_not_downloaded_is_not_offered(app):
+    application = app_server.App(app_server.data_home() / "work", None)    # its own server: files are looked for
+    offered = [model["key"] for model in application.state()["models"]]
+    assert "gobble" not in offered
+    assert "babble" in offered
