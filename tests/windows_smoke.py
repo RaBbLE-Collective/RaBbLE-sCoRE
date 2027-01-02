@@ -30,7 +30,7 @@ class FakeModel(BaseHTTPRequestHandler):
         """The model list."""
         self.send_response(200)
         self.end_headers()
-        self.wfile.write(json.dumps({"data": [{"id": n} for n in ("ministral-3b", "qwen3.5-9b", "lfm3")]}).encode())
+        self.wfile.write(json.dumps({"data": [{"id": n} for n in ("ministral-3b", "ornith-9b", "lfm3")]}).encode())
 
     def do_POST(self):
         """A completion: one word for the router, a streamed tool call or reply for pi."""

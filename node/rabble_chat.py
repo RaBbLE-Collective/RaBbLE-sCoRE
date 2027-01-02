@@ -33,7 +33,7 @@ CONTEXT = 32768                  # tokens; pi_backend.CONTEXT_TOKENS tells pi th
 ASSUMED_VRAM_GIB = 8             # when the GPU cannot be asked (AMD and Intel on Windows)
 SMALL_ON_GPU_FROM_GIB = 10       # below this the small model runs on the CPU and leaves the GPU to the big one
 START_TIMEOUT_S = 60             # the server lists its models before loading any
-SMALL, MAIN, BIG = "ministral-3b", "qwen3.5-9b", "qwen-bonsai-27b"
+SMALL, MAIN, BIG = "ministral-3b", "ornith-9b", "qwen-bonsai-27b"
 
 
 def home() -> Path:
