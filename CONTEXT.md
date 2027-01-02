@@ -11,7 +11,7 @@ The web API, the engine behind `rabble`, the Crew adapter and the local node.
 
 ## What Is Done
 
-The first sessions (the delegation shell, the server merge) and their lessons: `../RaBbLE-Grimoire/RaBbLE-sCoRE/RaBbLE-sCoRE-Context-History.md`. One that still binds: a project's `settings.json` applies to every session started in it.
+The first sessions (the delegation shell, the server merge) and their lessons: `../RaBbLE-Grimoire/RaBbLE-sCoRE/RaBbLE-sCoRE-Context-History.md`. One that still binds: a project's `settings.json` applies to every session started in it. <!-- door-check: ok, a file any project may have -->
 
 ### The Beam — RaBbLE-Pocket's voice (S243)
 

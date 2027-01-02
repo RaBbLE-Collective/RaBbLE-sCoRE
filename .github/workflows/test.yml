@@ -4,25 +4,33 @@ name: Test
 
 on:
   push:
+    branches: ['**']   # every branch, but not tags: a tag's commit was tested on its branch
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
+  rules:
+    if: github.ref != 'refs/heads/main'   # main is a squashed release, already checked on its branch
+    uses: RaBbLE-Collective/RaBbLE-Grimoire/.github/workflows/rules.yml@new-horizons
+
   python:
     runs-on: ubuntu-latest
     name: Python tests (3.12)
     steps:
       # the tests read the palette and entity registry from the Grimoire beside this repo, so both
       # are checked out side by side, as they sit on a laptop
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4.4.0
         with:
           path: RaBbLE-sCoRE
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4.4.0
         with:
           repository: RaBbLE-Collective/RaBbLE-Grimoire
           ref: new-horizons
           path: RaBbLE-Grimoire
-      - uses: astral-sh/setup-uv@v5
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86   # v5.4.2
       - name: Run tests
         working-directory: RaBbLE-sCoRE
         run: >
@@ -35,8 +43,8 @@ jobs:
     runs-on: ubuntu-latest
     name: Cloudflare proxy tests
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020   # v4.4.0
         with:
           node-version: '20'
       - name: Run tests

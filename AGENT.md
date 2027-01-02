@@ -59,7 +59,7 @@ bash ../RaBbLE-Grimoire/spells/end-session.sh <feature-slug> "<note>"
 ## Rules of this repo
 
 - **The April 2026 file dispatcher is retired** (S392): an idea in the reliquary (`RaBbLE-Reliquary/RaBbLE-sCoRE-retired-S392/`), not the core.
-- A local `.claude/settings.json` from that design may still block Bash, web and Agent for a Claude session started here.
+- A local `.claude/settings.json` from that design may still block Bash, web and Agent for a Claude session started here. <!-- door-check: ok, the file is ignored by git -->
 
 ## Session Start
 

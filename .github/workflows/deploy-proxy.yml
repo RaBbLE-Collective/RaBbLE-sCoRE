@@ -8,12 +8,15 @@ on:
     tags: ['v*']
   workflow_dispatch:
 
+permissions:
+  contents: read   # a deploy uses the Cloudflare token, never the GitHub one
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
     name: Deploy sCoRE CF Proxy Worker
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262   # v4.4.0
 
       - name: Deploy via Wrangler
         run: npx wrangler deploy
