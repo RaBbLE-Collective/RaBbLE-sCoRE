@@ -121,3 +121,43 @@ def test_server_says_so_when_it_has_nowhere_safe_to_keep_a_backup(monkeypatch):
     storage.set_client(None)
     monkeypatch.delenv("R2_ENDPOINT", raising=False)
     assert client("user-aaaaaa").put("/api/v1/cosmos/blobs/abcdefgh", content=SEALED).status_code == 503
+
+
+def test_a_session_can_replace_and_delete_and_the_old_copy_stays(server_store):
+    mine = client("user-aaaaaa")
+    url = "/api/v1/cosmos/blobs/abcdefgh"
+    newer = SEALED + b"2"
+    assert mine.put(url + "?replace=true", content=SEALED).status_code == 404     # nothing to replace yet
+    assert mine.put(url, content=SEALED).status_code == 200
+    assert mine.put(url + "?replace=true", content=newer).status_code == 200
+    assert mine.get(url).content == newer
+    assert mine.get(url + "?previous=true").content == SEALED
+    assert mine.get("/api/v1/cosmos/blobs").json()["blobs"] == [{"name": "abcdefgh", "size": len(newer)}]
+    assert client("user-bbbbbb").delete(url).status_code == 404                  # never another account's
+    assert mine.delete(url).status_code == 200
+    assert mine.get(url).status_code == 404
+    assert mine.get("/api/v1/cosmos/blobs").json()["blobs"] == []
+    assert mine.get(url + "?previous=true").content == newer
+
+
+def test_a_key_can_only_add(server_store, monkeypatch):
+    import auth_routes
+    monkeypatch.setattr(auth_routes, "verify_api_key", lambda key: {"id": "user-aaaaaa", "name": "x", "tier": "pro"})
+    keyed = client("user-aaaaaa")
+    del keyed.headers["Authorization"]
+    keyed.headers["X-API-Key"] = "a-key"
+    url = "/api/v1/cosmos/blobs/abcdefgh"
+    assert keyed.put(url, content=SEALED).status_code == 200
+    assert keyed.put(url + "?replace=true", content=SEALED).status_code == 403
+    assert keyed.delete(url).status_code == 403
+
+
+def test_pro_has_its_own_allowance_and_may_always_shrink(server_store, monkeypatch):
+    pro = client("user-aaaaaa", "pro")
+    url = "/api/v1/cosmos/blobs/abcdefgh"
+    monkeypatch.setenv("COSMOS_QUOTA_PRO_BYTES", str(len(SEALED) + 1))
+    assert pro.put(url, content=SEALED + b"x").status_code == 200
+    assert pro.put(url + "?replace=true", content=SEALED + b"xy").status_code == 413
+    monkeypatch.setenv("COSMOS_QUOTA_PRO_BYTES", "1")
+    assert pro.put(url + "?replace=true", content=SEALED).status_code == 200
+    assert cosmos_blobs.quota_for("pro") == 1
